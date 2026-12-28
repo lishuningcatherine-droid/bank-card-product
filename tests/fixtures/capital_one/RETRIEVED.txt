@@ -18,3 +18,7 @@ savor-good-credit-2026-10-14.html | https://www.capitalone.com/credit-cards/savo
 venture-2026-11-19.html | https://www.capitalone.com/credit-cards/venture/ | https://www.capitalone.com/credit-cards/venture/ | 200 | text/html | 737677 | 2026-11-19T01:26:47Z
 savor-student-2026-11-19.html | https://www.capitalone.com/credit-cards/savor-student/ | https://www.capitalone.com/credit-cards/savor-student/ | 200 | text/html | 731188 | 2026-11-19T01:25:33Z
 platinum-secured-2026-11-19.html | https://www.capitalone.com/credit-cards/platinum-secured/ | https://www.capitalone.com/credit-cards/platinum-secured/ | 200 | text/html | 652318 | 2026-11-19T01:25:36Z
+venture-x-2026-12-28.html | https://www.capitalone.com/credit-cards/venture-x/ | https://www.capitalone.com/credit-cards/venture-x/ | 200 | text/html | 772782 | 2026-12-28T12:57:24Z
+savor-student-2026-12-28.html | https://www.capitalone.com/credit-cards/savor-student/ | https://www.capitalone.com/credit-cards/savor-student/ | 200 | text/html | 745170 | 2026-12-28T12:57:27Z
+quicksilver-student-2026-12-28.html | https://www.capitalone.com/credit-cards/quicksilver-student/ | https://www.capitalone.com/credit-cards/quicksilver-student/ | 200 | text/html | 739154 | 2026-12-28T12:57:30Z
+quicksilver-secured-2026-12-28.html | https://www.capitalone.com/credit-cards/quicksilver-secured/ | https://www.capitalone.com/credit-cards/quicksilver-secured/ | 200 | text/html | 705240 | 2026-12-28T12:57:33Z
