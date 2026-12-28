@@ -275,7 +275,8 @@ def test_manual_capture_goes_through_same_pipeline(session, settings) -> None:  
     reg = registry()
     src = source(reg, "secured")
     body = (FIX / "card_secured.html").read_bytes()
-    when = datetime(2026, 10, 1, tzinfo=UTC)
+    # a recent capture: a fixed date ages past the terms freshness window and the source goes to review
+    when = (datetime.now(UTC) - timedelta(days=1)).replace(microsecond=0)
     fr = FetchResult(
         str(src.source_url),
         str(src.source_url),
