@@ -471,6 +471,11 @@ def test_an_offer_the_page_did_not_let_us_read_is_a_failed_check_not_missing(ses
     assert [k.outcome for k in checks][-1] == "failed"
     assert "could not be read" in (checks[-1].detail or "")
     assert not any(k.outcome == "not_seen" for k in checks)
+    from bankrec.tracker.report import check_lines
+
+    lines = check_lines(session, t1)
+    assert lines[0].startswith("example_bank:everyday-cash  failed  ") and "could not be read" in lines[1]
+    assert lines[2].startswith("  product: offer reading ") and lines[-1] == "totals: failed 1"
 
 
 def _show(session, o: P.Offer, amount: int, at: datetime):  # type: ignore[no-untyped-def]

@@ -928,6 +928,23 @@ def offers_merge_duplicates(
         typer.echo("dry run: re-run with --apply to merge")
 
 
+@offers_app.command("checks")
+def offers_checks(
+    since: Annotated[
+        str, typer.Option(help="checks recorded from this UTC time on (YYYY-MM-DD or ISO time)")
+    ],
+) -> None:
+    """Read-only: every offer check since a time — card, outcome, source and the recorded reason, with the card's
+    product state (offer reading, recheck reason, open parser regression). Prints no database address."""
+    from bankrec.tracker.report import check_lines
+
+    t0 = datetime.fromisoformat(since)
+    t0 = t0 if t0.tzinfo else t0.replace(tzinfo=UTC)
+    with _session() as s:
+        for line in check_lines(s, t0) or [f"no checks since {t0.isoformat()}"]:
+            typer.echo(line)
+
+
 @offers_app.command("versions")
 def offers_versions(
     since: Annotated[str, typer.Option(help="versions valid from this UTC time on (YYYY-MM-DD or ISO time)")],

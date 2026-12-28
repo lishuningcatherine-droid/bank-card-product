@@ -67,6 +67,7 @@ jobs:
           fi
       # which database this run writes to, without printing its address: endpoint kind, revision, row counts
       - run: uv run bankrec db check-target
+      - run: echo "RUN_STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
       - name: Offer tracker cards
         if: ${{ !inputs.tier }}
         run: uv run bankrec offers update --trigger github
@@ -76,6 +77,9 @@ jobs:
       # the offer tracker records every check, failed ones included (a failed fetch never ends a campaign)
       - run: uv run bankrec offers sync
         if: ${{ always() && inputs.tier }}
+      # read-only: each offer check of this run with its reason (failed checks are otherwise only in the database)
+      - run: uv run bankrec offers checks --since "$RUN_STARTED"
+        if: ${{ always() && env.RUN_STARTED != '' }}
       - run: uv run bankrec report stale
       - uses: actions/upload-artifact@v7
         if: always()
