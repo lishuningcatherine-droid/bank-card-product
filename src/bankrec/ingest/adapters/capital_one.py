@@ -52,7 +52,8 @@ _NOT_EARN = re.compile(
     re.IGNORECASE,
 )
 _OFFER = re.compile(
-    r"\bearn\s+(?:a\s+)?(?:one-time\s+)?(?:\$[\d,]+\s+cash\s+bonus|[\d,]{5,}\s+bonus\s+miles|bonus\s+of\s+[\d,]{5,}"
+    # "earn a one-time $200 cash bonus", "earn an elevated $100 cash bonus once you spend $300 within ..." (2026-12)
+    r"\bearn\s+(?:an?\s+)?(?:(?:one-time|elevated)\s+)*(?:\$[\d,]+\s+cash\s+bonus|[\d,]{5,}\s+bonus\s+miles|bonus\s+of\s+[\d,]{5,}"
     r"\s+miles)[^.]*?\b(?:once|when|after)\s+you\s+spend\s+\$[\d,]+",
     re.IGNORECASE,
 )
@@ -61,7 +62,8 @@ _OFFER = re.compile(
 _INTRO_FEE = re.compile(r"\$(\d[\d,]*) annual fee for the first year, and then \$(\d[\d,]*)", re.IGNORECASE)
 
 
-_FOOTNOTE = re.compile(r"(?<=[.!?])\s?\d{1,2}$")
+# "…after that.5"; also a sentence without a full stop: "…from account opening3" (2026-12 offer lines)
+_FOOTNOTE = re.compile(r"(?<=[.!?])\s?\d{1,2}$|(?<=[a-z])\d{1,2}$")
 
 
 def _clean(s: str) -> str:
@@ -76,7 +78,7 @@ def _plain(s: str) -> str:
 
 class Adapter(DeclarativeAdapter):
     bank_id = "capital_one"
-    parser_version = "capital_one/1.2.0"
+    parser_version = "capital_one/1.3.0"
 
     # ------------------------------------------------------------------ helpers
     def _pairs(self, page: ClassifiedPage) -> list[tuple[str, str]]:
@@ -253,8 +255,13 @@ class Adapter(DeclarativeAdapter):
             out += [_clean(ln) for ln in doc.text.split("\n") if _EARN_LINE.search(ln)]
             uniq: list[str] = []
             for line in out:
-                # "3% cash back at grocery stores ..., plus 1% cash back on all other purchases"
-                for part in re.split(r",?\s+plus\s+(?=\d)", line):
+                # "3% cash back at grocery stores ..., plus 1% cash back on all other purchases"; a headline's
+                # bonus and perks are not part of its rate ("Earn unlimited 2X miles and 75,000 bonus miles, plus
+                # enjoy a $300 annual travel credit": not a travel rate)
+                for part in re.split(
+                    r",?\s+plus\s+(?=\d)|\s+and\s+(?=[\d,]{4,}\s+bonus\b)|,?\s+plus\s+(?:enjoy|get|receive)\b",
+                    line,
+                ):
                     part = part.strip()
                     if part and not _NOT_EARN.search(part) and part not in uniq:
                         uniq.append(part)

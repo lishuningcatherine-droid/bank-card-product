@@ -45,3 +45,14 @@ value; footnote numbers follow sentences directly and are removed. Pages still u
 Platinum Secured on the 2026-11 design states its deposit as a feature heading and sentence (`h2` "Refundable
 deposit", then "A $49, $99 or $200 minimum refundable deposit opens your account."); `_pairs` reads `h2` headings
 followed by a `p` as fact pairs, and the deposit pair accepts that label (parser 1.2.0, 2026-12-28).
+
+## Pages of 2026-12-28 (parser 1.3.0)
+- Savor and Quicksilver for Students: "new cardmembers can earn an **elevated** $100 cash bonus once you spend $300
+  within the first 3 months from account opening" is read as the offer; a footnote number glued to the last word
+  ("opening3") is dropped.
+- Venture X: the static page states only "Earn unlimited 2X miles and 75,000 bonus miles, plus enjoy a $300 annual
+  travel credit"; the 10X/5X/2X figures are filled in by script from `card-apis.capitalone.com` (robots-blocked).
+  A headline's bonus and perks are split off before rates are read, so the travel credit is not a travel rate. No
+  rate is inferred; `base_rate` stays a parser regression (last-good values kept) until the owner decides.
+- The pages now name "Venture X Rewards" and "Quicksilver Secured Rewards"; the names change the canonical key, so
+  expected names are unchanged pending the owner's decision (rename vs. new product).

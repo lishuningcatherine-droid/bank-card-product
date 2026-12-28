@@ -5,6 +5,8 @@ Every expected value below was read off the fixture's page text by hand.
 
 from decimal import Decimal
 
+import pytest
+
 from bankrec.classify.classifier import classify
 from bankrec.ingest.common.html import parse_html
 from bankrec.model import NullReason, PageType
@@ -16,7 +18,7 @@ C = FIX / "capital_one"
 
 def test_venture_x_showcase_pairs() -> None:
     c = run_official("capital_one", "venture-x", "www-credit-cards-venture-x.html")
-    assert c.parser_version == "capital_one/1.2.0"
+    assert c.parser_version == "capital_one/1.3.0"
     assert c.name == "Venture X"
     assert c.value("annual_fee_cents") == 39500
     assert (c.value("purchase_apr_min_pct"), c.value("purchase_apr_max_pct")) == (
@@ -188,3 +190,26 @@ def test_new_design_platinum_secured() -> None:
     assert not [o for o in c.offers if o.value]
     # "Refundable deposit | A $49, $99 or $200 minimum refundable deposit opens your account." (h2 + p)
     assert c.value("secured_min_deposit_cents") == 4900
+
+
+# ---- pages of 2026-12-28 (tests/fixtures/capital_one/RETRIEVED.txt)
+@pytest.mark.parametrize("slug", ["savor-student", "quicksilver-student"])
+def test_student_elevated_offer_2026_12(slug: str) -> None:
+    c = run_official("capital_one", slug, f"{slug}-2026-12-28.html")
+    [o] = [o for o in c.offers if o.value]
+    v = o.value
+    assert (v.amount_max, v.reward_unit, v.requirement_min_cents) == (10000, "cents", 30000)
+    assert (v.qualification_window_count, v.qualification_window_unit) == (3, "months")
+    # "earn an elevated $100 cash bonus once you spend $300 within the first 3 months from account opening" + "3"
+    assert v.verbatim_text.endswith("from account opening")
+    assert c.value("offer_capture") is True
+
+
+def test_venture_x_2026_12_travel_credit_is_not_a_rate() -> None:
+    c = run_official("capital_one", "venture-x", "venture-x-2026-12-28.html")
+    # The static page states only "Earn unlimited 2X miles and 75,000 bonus miles, plus enjoy a $300 annual travel
+    # credit"; its category rates are filled in by script from card-apis.capitalone.com (robots-blocked). No rate is
+    # read from the perk, and none is guessed.
+    assert not [r for r in c.reward_rates if r.value and r.value.category == "travel"]
+    [o] = [o for o in c.offers if o.value]
+    assert (o.value.amount_max, o.value.requirement_min_cents) == (75000, 400000)
