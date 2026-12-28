@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>卡包 · 聊几句帮你挑卡</title>
+<style>
+  :root {
+    --bg: #f5f6f7;
+    --surface: #ffffff;
+    --surface-2: #eef0f2;
+    --ink: #1c1e21;
+    --ink-2: #464a51;
+    --muted: #646a72;
+    --line: rgba(28, 30, 33, 0.07);
+    --line-2: rgba(28, 30, 33, 0.11);
+    --accent: #9f5a3c;          /* greyed burnt terracotta: 5:1 on white, white text on it passes */
+    --accent-ink: #8c4e33;
+    --accent-tint: rgba(159, 90, 60, 0.07);
+    --accent-line: rgba(159, 90, 60, 0.30);
+    --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC",
+            "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: 16px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; }
+  .num { font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+  /* ---------- chat ---------- */
+  .top {
+    max-width: 720px; margin: 0 auto; padding: 18px 20px 0;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .wordmark { font-weight: 600; letter-spacing: 0.02em; font-size: 15px; }
+  .wordmark span { color: var(--accent); }
+  .text-btn {
+    background: none; border: 0; padding: 10px 4px; min-height: 44px;
+    color: var(--muted); font-size: 14px; cursor: pointer;
+  }
+  .text-btn:hover { color: var(--ink); }
+
+  .thread { max-width: 720px; margin: 0 auto; padding: 12px 20px 220px; }
+  .row { display: flex; margin-top: 18px; }
+  .row.user { justify-content: flex-end; }
+  .peer-col { display: flex; gap: 12px; max-width: 88%; }
+  .avatar {
+    flex: none; width: 32px; height: 32px; border-radius: 50%;
+    background: var(--surface-2); color: var(--ink-2);
+    display: grid; place-items: center; font-size: 13px; font-weight: 600; margin-top: 2px;
+  }
+  .peer-body { min-width: 0; }
+  .bubble {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 4px 16px 16px 16px; padding: 10px 15px;
+  }
+  .bubble + .bubble { margin-top: 6px; border-radius: 16px; }
+  .breakdown + .bubble { margin-top: 14px; }
+  .user .bubble {
+    background: var(--surface-2); border-color: transparent;
+    border-radius: 16px 4px 16px 16px; max-width: 520px; white-space: pre-wrap; word-break: break-word;
+  }
+  .user-col { display: flex; flex-direction: column; align-items: flex-end; max-width: 80%; }
+  .edit-btn {
+    background: none; border: 0; cursor: pointer; color: var(--muted);
+    font-size: 12px; padding: 4px 10px; min-height: 32px; margin-right: -10px;
+  }
+  .edit-btn:hover { color: var(--accent-ink); }
+
+  .breakdown { margin: 10px 0 2px; font-size: 13px; line-height: 1.6; color: var(--muted); }
+  .breakdown-label {
+    font-size: 11px; letter-spacing: 0.12em; color: var(--accent-ink); font-weight: 600; margin-right: 8px;
+  }
+  .signals { display: inline-flex; flex-wrap: wrap; gap: 6px; vertical-align: middle; }
+  .sig {
+    background: var(--surface-2); border-radius: 999px; padding: 1px 9px; color: var(--ink-2);
+    font-size: 12px; white-space: nowrap;
+  }
+  .sig b { font-weight: 500; color: var(--muted); margin-right: 4px; }
+  .effect { margin-top: 4px; }
+
+  .typing { color: var(--muted); font-size: 14px; padding: 6px 0 0 44px; }
+
+  .cta-wrap { padding: 8px 0 0 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+  .primary {
+    background: var(--accent); color: #fff; border: 0; border-radius: 12px;
+    padding: 0 20px; min-height: 46px; font-weight: 600; cursor: pointer;
+  }
+  .primary:hover { background: var(--accent-ink); }
+  .hint { font-size: 13px; color: var(--muted); }
+
+  /* ---------- composer ---------- */
+  .composer {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    background: rgba(245, 246, 247, 0.94);
+    border-top: 1px solid var(--line);
+    padding: 12px 20px calc(14px + env(safe-area-inset-bottom));
+  }
+  .composer-inner { max-width: 720px; margin: 0 auto; }
+  .quick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .chip {
+    background: var(--surface); border: 1px solid var(--line-2); border-radius: 999px;
+    padding: 0 14px; min-height: 36px; font-size: 14px; color: var(--ink-2); cursor: pointer;
+  }
+  .chip:hover { border-color: var(--accent-line); color: var(--ink); }
+  .chip[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--accent-line); color: var(--accent-ink); }
+  .chip.go { border-color: var(--accent-line); color: var(--accent-ink); font-weight: 600; }
+  .input-row { display: flex; gap: 10px; }
+  .input-row label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  #input {
+    flex: 1; min-width: 0; min-height: 46px; padding: 0 15px; border-radius: 12px;
+    border: 1px solid var(--line-2); background: var(--surface); color: var(--ink);
+    font: inherit; font-size: 15px;
+  }
+  #input:focus { outline: none; border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-tint); }
+  #input:disabled { background: var(--surface-2); }
+  .send {
+    flex: none; min-width: 64px; min-height: 46px; border-radius: 12px; border: 0;
+    background: var(--ink); color: #fff; cursor: pointer; font-weight: 500;
+  }
+  .send:disabled { background: var(--surface-2); color: var(--muted); cursor: default; }
+
+  /* ---------- report sheet ---------- */
+  .backdrop {
+    position: fixed; inset: 0; background: rgba(22, 24, 27, 0.30);
+    display: none; justify-content: center; align-items: flex-end; z-index: 10;
+  }
+  .backdrop.open { display: flex; }
+  .sheet {
+    background: var(--surface); width: 100%; max-width: 880px;
+    height: min(92vh, 1100px); overflow-y: auto; border-radius: 20px 20px 0 0;
+    box-shadow: 0 -1px 0 var(--line);
+    animation: rise 0.22s ease-out;
+  }
+  @media (min-width: 760px) {
+    .backdrop { align-items: center; padding: 24px; }
+    .sheet { border-radius: 20px; height: min(90vh, 1100px); }
+  }
+  @keyframes rise { from { transform: translateY(16px); opacity: 0.6; } }
+  @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+
+  .sheet-head {
+    position: sticky; top: 0; background: var(--surface); z-index: 1;
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 14px 28px; border-bottom: 1px solid var(--line);
+  }
+  .sheet-head .kicker { font-size: 12px; letter-spacing: 0.14em; color: var(--muted); }
+  .head-actions { display: flex; gap: 4px; align-items: center; }
+  .close {
+    width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--surface-2);
+    cursor: pointer; display: grid; place-items: center; color: var(--ink-2);
+  }
+  .sheet-body { padding: 32px 28px 56px; max-width: 760px; margin: 0 auto; }
+  .sheet h2 { margin: 0; font-size: 30px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; }
+  .lede { margin: 10px 0 0; color: var(--ink-2); max-width: 600px; }
+  .profile { margin: 22px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px 20px; }
+  .profile div { border-top: 1px solid var(--line-2); padding-top: 8px; }
+  .profile dt { font-size: 12px; color: var(--muted); }
+  .profile dd { margin: 2px 0 0; font-size: 14px; font-weight: 500; }
+  .notice {
+    margin: 26px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--surface-2);
+    font-size: 13px; color: var(--ink-2); line-height: 1.6;
+  }
+
+  .pack { padding: 40px 0 8px; border-top: 1px solid var(--line-2); margin-top: 40px; }
+  .pack:first-of-type { margin-top: 36px; }
+  .pack-head { display: grid; grid-template-columns: 56px 1fr; gap: 4px 12px; align-items: baseline; }
+  .pack-no { font-size: 13px; color: var(--muted); letter-spacing: 0.08em; }
+  .pack-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; }
+  .pack h3 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: 0.01em; }
+  .match { font-size: 12px; padding: 1px 10px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); }
+  .match.top { background: var(--accent-tint); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-line); }
+  .tagline { grid-column: 2; margin: 4px 0 0; color: var(--ink-2); }
+  .why { grid-column: 2; margin: 14px 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--ink-2); }
+  .why li { position: relative; padding-left: 16px; margin-top: 4px; }
+  .why li::before { content: ""; position: absolute; left: 2px; top: 0.72em; width: 6px; height: 1px; background: var(--muted); }
+  .caution { grid-column: 2; margin: 10px 0 0; font-size: 13px; color: var(--accent-ink); }
+
+  .cards { margin: 22px 0 0 68px; }
+  .card { padding: 18px 0; border-top: 1px solid var(--line); }
+  .card:first-child { border-top: 0; padding-top: 6px; }
+  .card-top { display: flex; align-items: center; gap: 14px; }
+  .face {
+    flex: none; width: 46px; height: 30px; border-radius: 5px; background: var(--surface-2);
+    box-shadow: inset 0 0 0 1px var(--line);
+    position: relative;
+  }
+  .face::after { content: ""; position: absolute; left: 6px; bottom: 6px; width: 14px; height: 3px; border-radius: 2px; background: var(--line-2); }
+  .card.main .face::after { background: var(--accent); opacity: 0.75; }
+  .card-name { flex: 1; min-width: 0; }
+  .role { font-size: 12px; color: var(--muted); }
+  .card.main .role { color: var(--accent-ink); }
+  .card h4 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.4; }
+  .issuer { font-size: 13px; color: var(--muted); }
+  .ph { flex: none; font-size: 12px; color: var(--muted); border: 1px dashed var(--line-2); border-radius: 6px; padding: 0 8px; }
+
+  .kv { margin: 14px 0 0 60px; display: grid; grid-template-columns: 0.8fr 1.3fr 1.3fr; gap: 12px 24px; }
+  .kv dt { font-size: 12px; color: var(--muted); }
+  .kv dd { margin: 2px 0 0; font-size: 15px; line-height: 1.5; }
+  .toggle {
+    margin: 10px 0 0 52px; background: none; border: 0; cursor: pointer; min-height: 40px; padding: 0 8px;
+    font-size: 13px; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px;
+  }
+  .toggle:hover { color: var(--accent-ink); }
+  .toggle svg { transition: transform 0.15s; }
+  .toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  @media (prefers-reduced-motion: reduce) { .toggle svg { transition: none; } }
+  .detail { margin: 4px 0 0 60px; padding: 14px 16px; background: var(--bg); border-radius: 10px; font-size: 14px; }
+  .detail h5 { margin: 0; font-size: 12px; font-weight: 500; color: var(--muted); }
+  .detail h5:not(:first-child) { margin-top: 12px; }
+  .detail ul { margin: 4px 0 0; padding-left: 18px; color: var(--ink-2); }
+  .detail p { margin: 4px 0 0; color: var(--ink-2); }
+  .detail .status { color: var(--accent-ink); }
+
+  .sheet-foot { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line-2); font-size: 13px; color: var(--muted); }
+  .sheet-foot .primary { margin-top: 16px; }
+
+  @media (max-width: 640px) {
+    .thread { padding-left: 14px; padding-right: 14px; }
+    .peer-col { max-width: 96%; }
+    .sheet-body { padding: 24px 18px 48px; }
+    .sheet-head { padding: 10px 18px; }
+    .sheet h2 { font-size: 24px; }
+    .pack-head { grid-template-columns: 1fr; }
+    .tagline, .why, .caution { grid-column: 1; }
+    .cards { margin-left: 0; }
+    .kv { margin-left: 0; grid-template-columns: 1fr; gap: 8px; }
+    .kv div { display: flex; justify-content: space-between; gap: 16px; }
+    .kv dd { margin: 0; text-align: right; }
+    .toggle { margin-left: -8px; }
+    .detail { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="wordmark">卡包<span>·</span>聊聊</div>
+  <button class="text-btn" id="restart" type="button">重新聊</button>
+</div>
+
+<main class="thread" id="thread" aria-live="polite"></main>
+
+<div class="composer">
+  <div class="composer-inner">
+    <div class="quick" id="quick"></div>
+    <form class="input-row" id="form" autocomplete="off">
+      <label for="input">你的回答</label>
+      <input id="input" placeholder="直接说一句，或者点上面的选项">
+      <button class="send" id="send" type="submit">发送</button>
+    </form>
+  </div>
+</div>
+
+<div class="backdrop" id="backdrop">
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1"></div>
+</div>
+
+<script>
+/* =====================================================================
+ * 1. CARD DATA — replace with your own scraped / curated catalogue.
+ *    Every entry below is FICTIONAL ("Example Bank") sample data and is
+ *    flagged isPlaceholder: true. Do not ship it as real terms.
+ * ===================================================================== */
+const CARDS = [
+  // 稳稳起步包
+  { id: 'ex-student-cash', pack: 'starter', role: 'main', name: 'Example 学生现金卡', issuer: 'Example Bank（虚构）',
+    annualFee: '$0', signupBonus: '示例：首 3 个月消费满 $300 返 $50', cashbackSummary: '示例：餐饮 2% · 其他 1%',
+    requirements: ['可无信用记录（需学生身份，示例）', '需提供学籍或入学证明（示例）', '需说明本人收入或可支配资金'],
+    bestFor: '第一张卡、从零建立信用记录', isPlaceholder: true },
+  { id: 'ex-secured', pack: 'starter', role: 'sub', name: 'Example 担保信用卡', issuer: 'Example Bank（虚构）',
+    annualFee: '$0', signupBonus: '示例：无开卡奖励', cashbackSummary: '示例：全部消费 1%',
+    requirements: ['需缴纳可退押金（示例：$200 起）', '可无信用记录', '按时还款一段时间后可评估转普通卡（示例）'],
+    bestFor: '没有学生身份、也没有信用记录时的保底选择', isPlaceholder: true },
+
+  // 生活买菜包
+  { id: 'ex-everyday-cash', pack: 'grocery', role: 'main', name: 'Example 日常现金卡', issuer: 'Example Bank（虚构）',
+    annualFee: '$0', signupBonus: '示例：首 3 个月消费满 $500 返 $200', cashbackSummary: '示例：超市 3% · 餐饮 3% · 其他 1%',
+    requirements: ['建议信用分 670 以上（示例）', '类别返现可能有季度上限（待核对）'],
+    bestFor: '买菜、外卖、下馆子占大头的日常开销', isPlaceholder: true },
+  { id: 'ex-flat-2', pack: 'grocery', role: 'sub', name: 'Example 均一 2% 卡', issuer: 'Example Bank（虚构）',
+    annualFee: '$0', signupBonus: '示例：无', cashbackSummary: '示例：全部消费 2%',
+    requirements: ['建议信用分 670 以上（示例）'],
+    bestFor: '主卡不覆盖的类别统统刷这张兜底', isPlaceholder: true },
+
+  // 飞去远方包
+  { id: 'ex-voyager', pack: 'travel', role: 'main', name: 'Example 远行积分卡', issuer: 'Example Bank（虚构）',
+    annualFee: '$95，首年 $0（示例）', signupBonus: '示例：最高 60,000 积分，3 个月内消费满 $4,000；实际额度以申请页为准',
+    cashbackSummary: '示例：机票酒店 3x · 餐饮 2x · 其他 1x',
+    requirements: ['建议信用分 700 以上（示例）', '积分按 1.0¢/分 粗估，兑换价值未核实', '“最高”奖励不计入估值'],
+    bestFor: '一年飞几次、愿意研究积分兑换', isPlaceholder: true },
+  { id: 'ex-no-ftf', pack: 'travel', role: 'sub', name: 'Example 无外汇费卡', issuer: 'Example Bank（虚构）',
+    annualFee: '$0', signupBonus: '示例：消费满 $1,000 返 $100', cashbackSummary: '示例：全部 1.5%，无境外交易费（示例）',
+    requirements: ['建议信用分 670 以上（示例）'],
+    bestFor: '出国刷卡、不想付年费', isPlaceholder: true },
+
+  // 薅羊毛冲刺包
+  { id: 'ex-bonus-sprint', pack: 'bonus', role: 'main', name: 'Example 奖励冲刺卡', issuer: 'Example Bank（虚构）',
+    annualFee: '$0', signupBonus: '示例：首 3 个月消费满 $3,000 返 $300', cashbackSummary: '示例：轮换类别 5%（需激活）· 其他 1%',
+    requirements: ['建议信用分 690 以上（示例）', '消费门槛要靠正常开销完成，别为奖励硬刷', '部分发卡行对近期申卡数量敏感（待核对）'],
+    bestFor: '近期有一笔大额正常开销、想把它变成奖励', isPlaceholder: true },
+  { id: 'ex-first-year-match', pack: 'bonus', role: 'sub', name: 'Example 首年翻倍卡', issuer: 'Example Bank（虚构）',
+    annualFee: '$0', signupBonus: '示例：首年返现翻倍（上限待核对）', cashbackSummary: '示例：全部 1.5%',
+    requirements: ['建议信用分 670 以上（示例）', '翻倍在首年结束后一次性发放（示例）'],
+    bestFor: '不想算消费门槛，但想吃到首年红利', isPlaceholder: true },
+];
+
+/* Pack rules. weights: profile flag -> score. minCredit uses CREDIT_LEVEL below. */
+const CARD_PACKS = [
+  { id: 'grocery', name: '生活买菜包', tagline: '超市、外卖、日常账单：一张主卡吃下大头，一张均一卡兜底。',
+    minCredit: 2, weights: { grocery: 3, dining: 2, online: 1, commute: 1, cashback: 2, nofee: 1, balanced: 1 } },
+  { id: 'travel', name: '飞去远方包', tagline: '把机票酒店和境外消费换成下一趟行程。',
+    minCredit: 3, weights: { travel: 4, bonus: 1, income_high: 1, nofee: -2 } },
+  { id: 'starter', name: '稳稳起步包', tagline: '没有记录也能开始，先把信用分安安稳稳养起来。',
+    minCredit: 0, weights: { credit_none: 4, student: 1, first: 2, nofee: 1, income_low: 1 } },
+  { id: 'bonus', name: '薅羊毛冲刺包', tagline: '近期有大额正常开销？顺手把它变成开卡奖励。',
+    minCredit: 2, weights: { bonus: 4, income_mid: 1, income_high: 1, velocity_high: -4, first: -1 } },
+];
+
+const FLAG_REASON = {
+  grocery: '你提到买菜做饭多，超市类返现会是主力',
+  dining: '外卖、下馆子的开销可以吃到餐饮加成',
+  online: '网购多，均一返现卡能稳稳覆盖',
+  commute: '通勤类开销放在兜底卡里不浪费',
+  travel: '你经常出行，机票酒店类加成最值钱',
+  cashback: '你更在意长期返现，这包每个月都在回本',
+  nofee: '你想要零年费，这包里有零年费选项',
+  bonus: '你最在意开卡奖励',
+  credit_none: '没有信用记录也能申，适合从零开始',
+  student: '学生身份能用上专门的学生卡',
+  first: '作为第一张卡，门槛和风险都低',
+  income_low: '对收入要求更宽松',
+  income_mid: '收入区间能比较自然地完成消费门槛',
+  income_high: '收入足够覆盖年费、也更容易拿到较高额度',
+  balanced: '你没有特别偏好，日常返现是最不容易出错的选择',
+};
+
+const CREDIT_LEVEL = { none: 0, low: 1, unknown: 1, fair: 2, good: 3 };
+const CREDIT_LABEL = { none: '无记录', low: '670 以下', unknown: '不确定', fair: '670–739', good: '740+' };
+
+/* =====================================================================
+ * 2. QUESTIONS
+ * ===================================================================== */
+const QUESTIONS = [
+  { key: 'credit',
+    ask: ['先从最基础的聊：你现在的信用分大概在什么水平？', '没有记录、或者还是学生，都完全没关系，直说就行。不需要 SSN。'],
+    options: ['还没有信用记录', '学生，刚开始建', '670 以下', '670–739', '740 以上', '不太清楚'] },
+  { key: 'lifestyle', multi: true,
+    ask: ['平时钱主要花在哪？买菜、外卖、网购、通勤，或者经常出远门，随便说说。'],
+    options: ['买菜做饭', '外卖 / 下馆子', '网购', '通勤 / 加油', '经常飞', '都差不多'] },
+  { key: 'income',
+    ask: ['收入大概在哪个区间？给个范围就好，主要影响额度和门槛。'],
+    options: ['暂无固定收入', '$30k 以下', '$30k–60k', '$60k–100k', '$100k 以上', '先不说'] },
+  { key: 'history',
+    ask: ['这会是你的第一张卡吗？如果已经有卡，最近两年大概申过几张？'],
+    options: ['第一张卡', '有 1–2 张，申得不多', '最近两年申过 5 张以上'] },
+  { key: 'priority',
+    ask: ['最后一个：开卡奖励、长期返现、零年费，你最在意哪个？'],
+    options: ['开卡奖励', '长期返现', '零年费', '都想要，你帮我排'] },
+];
+
+/* =====================================================================
+ * 3. analyzeTurn(stepIndex, userText)
+ *    Rule-based for now. Swap the body for an LLM / rules-engine call
+ *    that returns the same shape:
+ *    { reply: string, signals: [{k, v}], effect: string, patch: {} }
+ * ===================================================================== */
+function analyzeTurn(stepIndex, userText) {
+  const t = String(userText || '').toLowerCase();
+  const key = QUESTIONS[stepIndex].key;
+
+  if (key === 'credit') {
+    const student = /学生|student|留学|在读|大学/.test(t);
+    const m = t.match(/(\d{3})/);
+    let credit = 'unknown';
+    if (/没有|无记录|没记录|no credit|没信用|从零|刚来/.test(t)) credit = 'none';
+    else if (m) {
+      const n = +m[1];
+      const below = /以下|below|under|不到|<|低于/.test(t);
+      if (below || n < 670) credit = 'low';
+      else if (/以上|above|\+|>/.test(t) && n >= 740) credit = 'good';
+      else if (n >= 740) credit = 'good';
+      else credit = 'fair';
+    } else if (/很好|不错|excellent|good/.test(t)) credit = 'good';
+    else if (/一般|fair|还行/.test(t)) credit = 'fair';
+    else if (/差|低|poor|bad/.test(t)) credit = 'low';
+    else if (student) credit = 'none';
+
+    const replies = {
+      none: student ? '学生身份其实挺好用的，有专门为学生设计、不看信用记录的卡。' : '懂，很多人都是从零开始的，这个不影响能不能开始。',
+      low: '没事，先挑门槛友好的，按时还款半年到一年，分数会慢慢上来。',
+      fair: '这个区间，大部分无年费的返现卡都够得着。',
+      good: '740 以上基本哪类卡都可以考虑了，选择面很宽。',
+      unknown: '不清楚也很正常。我先按中间水平估，之后查到了随时可以改。',
+    };
+    const effects = {
+      none: '门槛：优先看学生卡 / 担保卡，高门槛旅行卡先放一放',
+      low: '门槛：避开建议 700+ 的卡，先稳住记录',
+      fair: '门槛：主流无年费返现卡可以申，高端旅行卡偏勉强',
+      good: '门槛：几乎不设限，可以按消费习惯挑',
+      unknown: '门槛：暂按中间水平处理，推荐会偏保守',
+    };
+    const signals = [{ k: '信用', v: CREDIT_LABEL[credit] }];
+    if (student) signals.push({ k: '身份', v: '学生' });
+    return { reply: replies[credit], signals, effect: effects[credit], patch: { credit, student } };
+  }
+
+  if (key === 'lifestyle') {
+    const map = [
+      ['grocery', '买菜', /买菜|超市|做饭|grocer|costco|菜/],
+      ['dining', '餐饮', /外卖|下馆子|餐|吃饭|饭店|咖啡|dining|奶茶/],
+      ['online', '网购', /网购|amazon|淘宝|online|亚马逊/],
+      ['commute', '通勤', /通勤|加油|地铁|公交|油费|uber|lyft|gas/],
+      ['travel', '出行', /飞|旅行|旅游|机票|酒店|出差|travel|出远门/],
+    ];
+    const cats = map.filter(([, , re]) => re.test(t));
+    const spend = cats.map(([id]) => id);
+    if (!spend.length) {
+      return { reply: '没太听出明显偏向，那就按“什么都花一点”来，均一返现卡会更省心。',
+        signals: [{ k: '消费', v: '均衡' }], effect: '影响：均一返现卡权重提高', patch: { spend: [] } };
+    }
+    const labels = cats.map(([, l]) => l);
+    let reply = `了解，${labels.join('、')}是大头。`;
+    if (spend.includes('travel')) reply += '常出门的话，旅行卡值得认真算一算。';
+    else if (spend.includes('grocery') || spend.includes('dining')) reply += '这种节奏，日常类返现会很实在。';
+    else reply += '这类开销用均一返现兜住就挺好。';
+    return { reply, signals: labels.map((v) => ({ k: '消费', v })),
+      effect: `影响：${labels.join(' / ')} 类加成卡优先`, patch: { spend } };
+  }
+
+  if (key === 'income') {
+    let band = 'unknown';
+    if (/不说|不想|保密|skip/.test(t)) band = 'unknown';
+    else if (/暂无|没有收入|无收入|0/.test(t) && !/\d{2}/.test(t)) band = 'none';
+    else {
+      const m = t.match(/(\d+(?:\.\d+)?)\s*(k|千|万|w)?/i);
+      if (m) {
+        let n = parseFloat(m[1]);
+        const unit = (m[2] || '').toLowerCase();
+        if (unit === 'k' || unit === '千') n *= 1000;
+        else if (unit === '万' || unit === 'w') n *= 10000;
+        else if (n < 1000) n *= 1000;
+        if (/以下|below|under|不到|</.test(t) && n <= 30000) band = 'low';
+        else if (n >= 100000) band = 'high';
+        else if (n >= 60000) band = 'upper';
+        else if (n >= 30000) band = 'mid';
+        else band = 'low';
+      } else if (/暂无|没有|学生/.test(t)) band = 'none';
+    }
+    const label = { none: '暂无固定收入', low: '$30k 以下', mid: '$30k–60k', upper: '$60k–100k', high: '$100k+', unknown: '未提供' }[band];
+    const reply = {
+      none: '好的，没有固定收入也能申，只是额度会小一些。',
+      low: '好，这个范围大部分入门卡都没问题。',
+      mid: '好，这个区间主流的返现卡都够用。',
+      upper: '好，有年费的卡也可以放进来一起比了。',
+      high: '好，选择面很宽，主要看你怎么花。',
+      unknown: '完全可以不说。不填也能推荐，只是额度估计会保守些。',
+    }[band];
+    const effect = {
+      none: '影响：额度可能偏低，学生卡 / 担保卡更稳',
+      low: '影响：优先零年费，避开高消费门槛的开卡奖励',
+      mid: '影响：常规开卡奖励的消费门槛可以自然达到',
+      upper: '影响：可以纳入有年费的卡做对比',
+      high: '影响：高额度、有年费的卡都可以比较',
+      unknown: '影响：按中间水平处理',
+    }[band];
+    return { reply, signals: [{ k: '收入', v: label }], effect, patch: { income: band } };
+  }
+
+  if (key === 'history') {
+    let history = 'some';
+    const m = t.match(/(\d+)\s*张/);
+    if (/第一|没有卡|没卡|first|还没/.test(t)) history = 'first';
+    else if ((m && +m[1] >= 5) || /很多|好多|五|5\+/.test(t)) history = 'many';
+    else if (m && +m[1] === 0) history = 'first';
+    const reply = {
+      first: '第一张卡就挑稳的，不用一上来就追高奖励。',
+      some: '有基础了，可以补一张跟现有卡互补的。',
+      many: '申得挺勤的。有些发卡行对近期申请数比较敏感，冲奖励要挑一挑。',
+    }[history];
+    const label = { first: '第一张卡', some: '已有卡，节奏正常', many: '近两年申卡较多' }[history];
+    const effect = {
+      first: '影响：优先门槛低、规则简单的卡',
+      some: '影响：可以按消费缺口补位',
+      many: '影响：冲刺类开卡奖励降权，可能被拒（待核对各行规则）',
+    }[history];
+    return { reply, signals: [{ k: '节奏', v: label }], effect, patch: { history } };
+  }
+
+  // priority
+  let priority = 'balanced';
+  if (/奖励|bonus|开卡|薅|羊毛/.test(t)) priority = 'bonus';
+  else if (/返现|cash|长期|回馈/.test(t)) priority = 'cashback';
+  else if (/年费|零|免费|no fee|0/.test(t)) priority = 'nofee';
+  const reply = {
+    bonus: '开卡奖励最直接，不过记得先算算：消费门槛你能不能用正常开销达到。',
+    cashback: '长期返现最省心，选对类别比一次性奖励更持久。',
+    nofee: '零年费很稳，不用每年纠结值不值。',
+    balanced: '行，那我按你前面说的情况来排。',
+  }[priority];
+  const label = { bonus: '开卡奖励', cashback: '长期返现', nofee: '零年费', balanced: '综合' }[priority];
+  return { reply, signals: [{ k: '在意', v: label }], effect: '影响：决定卡包排序的最后一档权重', patch: { priority } };
+}
+
+/* =====================================================================
+ * 4. Pack ranking
+ * ===================================================================== */
+function profileFlags(p) {
+  const f = new Set();
+  if (p.credit === 'none') f.add('credit_none');
+  if (p.student) f.add('student');
+  (p.spend || []).forEach((s) => f.add(s));
+  if (p.spend && p.spend.length === 0) f.add('balanced');
+  if (p.income === 'none' || p.income === 'low') f.add('income_low');
+  if (p.income === 'mid') f.add('income_mid');
+  if (p.income === 'upper' || p.income === 'high') f.add('income_high');
+  if (p.history === 'first') f.add('first');
+  if (p.history === 'many') f.add('velocity_high');
+  if (p.priority === 'bonus' || p.priority === 'cashback' || p.priority === 'nofee') f.add(p.priority);
+  if (p.priority === 'balanced') f.add('balanced');
+  return f;
+}
+
+function rankPacks(profile) {
+  const flags = profileFlags(profile);
+  const level = CREDIT_LEVEL[profile.credit || 'unknown'];
+  return CARD_PACKS.map((pack) => {
+    let score = 0;
+    const reasons = [];
+    for (const [flag, w] of Object.entries(pack.weights)) {
+      if (!flags.has(flag)) continue;
+      score += w;
+      if (w > 0 && FLAG_REASON[flag]) reasons.push(FLAG_REASON[flag]);
+    }
+    let caution = '';
+    if (level < pack.minCredit) {
+      score -= 3 * (pack.minCredit - level);
+      caution = '门槛提醒：这包里的卡通常需要更高的信用分，建议先从起步包养几个月。';
+    } else if (pack.id === 'bonus' && flags.has('velocity_high')) {
+      caution = '节奏提醒：近期申卡较多，冲刺类奖励被拒的可能更高。';
+    }
+    const cards = CARDS.filter((c) => c.pack === pack.id).sort((a, b) => (a.role === 'main' ? 0 : 1) - (b.role === 'main' ? 0 : 1));
+    return { ...pack, score, reasons, caution, cards, creditGap: level < pack.minCredit };
+  }).sort((a, b) => b.score - a.score);
+}
+
+/* =====================================================================
+ * 5. Chat engine
+ * ===================================================================== */
+const state = { step: 0, messages: [], answers: [], waiting: false, picked: new Set() };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+function profile() {
+  return state.answers.reduce((p, a) => Object.assign(p, a.patch), {});
+}
+
+function askStep(i) {
+  QUESTIONS[i].ask.forEach((text, j) => state.messages.push({ t: 'peer', text, cont: j > 0 }));
+}
+
+function start() {
+  state.step = 0; state.answers = []; state.messages = []; state.picked.clear(); state.waiting = false;
+  state.messages.push({ t: 'peer', text: '嗨，我帮你挑卡，就像朋友之间随便聊聊。说个大概就行，说错了随时能改。' });
+  askStep(0);
+  render();
+  $('input').value = '';
+}
+
+function submit(text) {
+  text = text.trim();
+  if (!text || state.waiting || state.step >= QUESTIONS.length) return;
+  const step = state.step;
+  state.messages.push({ t: 'user', text, step });
+  state.picked.clear();
+  state.waiting = true;
+  $('input').value = '';
+  render();
+
+  setTimeout(() => {
+    const res = analyzeTurn(step, text);
+    state.answers[step] = { text, patch: res.patch, signals: res.signals };
+    state.messages.push({ t: 'peer', text: res.reply });
+    state.messages.push({ t: 'analysis', signals: res.signals, effect: res.effect });
+    state.step = step + 1;
+    if (state.step < QUESTIONS.length) askStep(state.step);
+    else {
+      state.messages.push({ t: 'peer', text: '好，基本情况我都有了。我按你的情况拼了几个卡包，打开看看？' });
+      state.messages.push({ t: 'cta' });
+    }
+    state.waiting = false;
+    render();
+  }, reduceMotion.matches ? 0 : 520);
+}
+
+function rewind(step) {
+  const idx = state.messages.findIndex((m) => m.t === 'user' && m.step === step);
+  if (idx < 0 || state.waiting) return;
+  const old = state.messages[idx].text;
+  state.messages = state.messages.slice(0, idx);
+  state.answers = state.answers.slice(0, step);
+  state.step = step;
+  state.picked.clear();
+  closeSheet(false);
+  render();
+  const input = $('input');
+  input.value = old;
+  input.focus();
+  input.select();
+}
+
+function render() {
+  const html = [];
+  let i = 0;
+  const msgs = state.messages;
+  while (i < msgs.length) {
+    const m = msgs[i];
+    if (m.t === 'user') {
+      html.push(`<div class="row user"><div class="user-col">
+        <div class="bubble">${esc(m.text)}</div>
+        ${state.waiting ? '' : `<button class="edit-btn" type="button" data-edit="${m.step}" aria-label="修改这条回答">改</button>`}
+      </div></div>`);
+      i++; continue;
+    }
+    if (m.t === 'cta') {
+      html.push(`<div class="cta-wrap"><button class="primary" type="button" id="open-report">生成你的卡包简报</button>
+        <span class="hint">想调整的话，点任意回答旁边的“改”。</span></div>`);
+      i++; continue;
+    }
+    // group consecutive peer + analysis messages into one peer block
+    const group = [];
+    while (i < msgs.length && (msgs[i].t === 'peer' || msgs[i].t === 'analysis')) group.push(msgs[i++]);
+    const inner = group.map((g) => g.t === 'peer'
+      ? `<div class="bubble">${esc(g.text)}</div>`
+      : `<div class="breakdown"><span class="breakdown-label">拆解</span><span class="signals">${
+          g.signals.map((s) => `<span class="sig"><b>${esc(s.k)}</b>${esc(s.v)}</span>`).join('')
+        }</span><div class="effect">${esc(g.effect)}</div></div>`).join('');
+    html.push(`<div class="row peer"><div class="peer-col"><div class="avatar" aria-hidden="true">周</div><div class="peer-body">${inner}</div></div></div>`);
+  }
+  if (state.waiting) html.push('<div class="typing">小周正在打字…</div>');
+  $('thread').innerHTML = html.join('');
+  renderComposer();
+  window.scrollTo({ top: document.body.scrollHeight, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+}
+
+function renderComposer() {
+  const done = state.step >= QUESTIONS.length;
+  const q = QUESTIONS[state.step];
+  const input = $('input');
+  input.disabled = done || state.waiting;
+  $('send').disabled = done || state.waiting;
+  input.placeholder = done ? '聊完啦，点“改”可以调整任意一条回答' : (q.multi ? '可以多选，也可以直接打字描述' : '直接说一句，或者点上面的选项');
+  if (done || state.waiting) { $('quick').innerHTML = ''; return; }
+  const chips = q.options.map((o) => q.multi
+    ? `<button class="chip" type="button" data-pick="${esc(o)}" aria-pressed="${state.picked.has(o)}">${esc(o)}</button>`
+    : `<button class="chip" type="button" data-send="${esc(o)}">${esc(o)}</button>`);
+  if (q.multi && state.picked.size) chips.push('<button class="chip go" type="button" data-go="1">就这些 →</button>');
+  $('quick').innerHTML = chips.join('');
+}
+
+/* =====================================================================
+ * 6. Report sheet
+ * ===================================================================== */
+let lastFocus = null;
+const CHEVRON = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function openReportSheet() {
+  const p = profile();
+  const packs = rankPacks(p);
+  const ans = (i) => state.answers[i] ? state.answers[i].signals.map((s) => s.v).join('、') : '—';
+  const profileRows = [['信用', 0], ['消费', 1], ['收入', 2], ['节奏', 3], ['在意', 4]]
+    .map(([k, i]) => `<div><dt>${k}</dt><dd>${esc(ans(i))}</dd></div>`).join('');
+
+  const packHtml = packs.map((pack, idx) => {
+    const match = idx === 0 && pack.score > 0 ? '<span class="match top">最贴合你</span>'
+      : pack.creditGap ? '<span class="match">门槛未到</span>'
+      : pack.score >= 2 ? '<span class="match">也值得看</span>' : '<span class="match">暂时不急</span>';
+    const reasons = pack.reasons.length ? pack.reasons : ['和你目前的回答关联不大，作为备选列出'];
+    const cards = pack.cards.map((c) => {
+      const did = `d-${c.id}`;
+      return `<article class="card ${c.role}">
+        <div class="card-top">
+          <span class="face" aria-hidden="true"></span>
+          <div class="card-name"><div class="role">${c.role === 'main' ? '主力卡' : '副卡'}</div><h4>${esc(c.name)}</h4><div class="issuer">${esc(c.issuer)}</div></div>
+          ${c.isPlaceholder ? '<span class="ph">待核对</span>' : ''}
+        </div>
+        <dl class="kv">
+          <div><dt>年费</dt><dd class="num">${esc(c.annualFee)}</dd></div>
+          <div><dt>开卡奖励</dt><dd class="num">${esc(c.signupBonus)}</dd></div>
+          <div><dt>日常返现</dt><dd class="num">${esc(c.cashbackSummary)}</dd></div>
+        </dl>
+        <button class="toggle" type="button" aria-expanded="false" aria-controls="${did}">开卡条件与细则 ${CHEVRON}</button>
+        <div class="detail" id="${did}" hidden>
+          <h5>申请条件</h5><ul>${c.requirements.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+          <h5>适合</h5><p>${esc(c.bestFor)}</p>
+          <h5>数据状态</h5><p class="status">${c.isPlaceholder ? '示例占位数据：条款、来源链接与核对时间待补，请以发卡行官网为准。' : '已核对'}</p>
+        </div>
+      </article>`;
+    }).join('');
+    return `<section class="pack" aria-labelledby="p-${pack.id}">
+      <div class="pack-head">
+        <span class="pack-no num">${String(idx + 1).padStart(2, '0')}</span>
+        <div class="pack-title"><h3 id="p-${pack.id}">${esc(pack.name)}</h3>${match}</div>
+        <p class="tagline">${esc(pack.tagline)}</p>
+        <ul class="why">${reasons.slice(0, 3).map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+        ${pack.caution ? `<p class="caution">${esc(pack.caution)}</p>` : ''}
+      </div>
+      <div class="cards">${cards}</div>
+    </section>`;
+  }).join('');
+
+  $('sheet').innerHTML = `
+    <div class="sheet-head">
+      <span class="kicker">卡包简报</span>
+      <div class="head-actions">
+        <button class="text-btn" type="button" data-close="1">回去改答案</button>
+        <button class="close" type="button" data-close="1" aria-label="关闭简报">
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="sheet-body">
+      <h2 id="sheet-title">按你的情况，先看「${esc(packs[0].name)}」</h2>
+      <p class="lede">我把卡按用途拼成了几个包：每包一张主力卡加一张副卡，按和你的匹配程度从上往下排。</p>
+      <dl class="profile">${profileRows}</dl>
+      <p class="notice">原型说明：下面全部是虚构的 Example Bank 示例数据，年费、奖励、返现均未核对，不能用于申请决策。接入真实卡库后这里会显示来源与核对时间。</p>
+      ${packHtml}
+      <div class="sheet-foot">
+        这不是财务建议。条款随时会变，申请前请以发卡行官网为准。我们不收取任何发卡行的推广费用。
+        <div><button class="primary" type="button" data-close="1">回到对话</button></div>
+      </div>
+    </div>`;
+  lastFocus = document.activeElement;
+  $('backdrop').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  $('sheet').scrollTop = 0;
+  $('sheet').querySelector('.close').focus();
+}
+
+function closeSheet(restore = true) {
+  if (!$('backdrop').classList.contains('open')) return;
+  $('backdrop').classList.remove('open');
+  document.body.style.overflow = '';
+  if (restore && lastFocus && document.contains(lastFocus)) lastFocus.focus();
+}
+
+/* =====================================================================
+ * 7. Events
+ * ===================================================================== */
+$('form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const q = QUESTIONS[state.step];
+  let text = $('input').value;
+  if (q && q.multi && !text.trim() && state.picked.size) text = [...state.picked].join('、');
+  submit(text);
+});
+
+$('quick').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.send) submit(b.dataset.send);
+  else if (b.dataset.pick) {
+    const v = b.dataset.pick;
+    state.picked.has(v) ? state.picked.delete(v) : state.picked.add(v);
+    renderComposer();
+    const again = $('quick').querySelector(`[data-pick="${CSS.escape(v)}"]`);
+    if (again) again.focus();
+  } else if (b.dataset.go) submit([...state.picked].join('、'));
+});
+
+$('thread').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.id === 'open-report') openReportSheet();
+  else if (b.dataset.edit !== undefined) rewind(+b.dataset.edit);
+});
+
+$('restart').addEventListener('click', () => { closeSheet(false); start(); });
+
+$('backdrop').addEventListener('click', (e) => {
+  if (e.target === $('backdrop') || e.target.closest('[data-close]')) { closeSheet(); return; }
+  const t = e.target.closest('.toggle');
+  if (t) {
+    const open = t.getAttribute('aria-expanded') === 'true';
+    t.setAttribute('aria-expanded', String(!open));
+    document.getElementById(t.getAttribute('aria-controls')).hidden = open;
+  }
+});
+
+$('sheet').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { closeSheet(); return; }
+  if (e.key !== 'Tab') return;
+  const f = [...$('sheet').querySelectorAll('button:not([disabled])')];
+  if (!f.length) return;
+  if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+  else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+});
+
+start();
+</script>
+</body>
+</html>
