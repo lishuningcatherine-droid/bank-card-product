@@ -166,6 +166,20 @@ Prepared and rehearsed locally; nothing switched. In order — stop at the first
    savor-student and quicksilver-student `offer_capture`, platinum-secured `secured_min_deposit_cents`,
    quicksilver-secured `non_product_page`; discover it-student `official_name,segment`; last good Oct–Nov), and
    11 of 20 offer checks failed. Page HTML is needed to fix them (`gh run download 52294129270`).
+   **2026-12-28, parser fixes** (branch `claude/blissful-feynman-qua5w1`, capture script `scripts/capture_fixtures.py`
+   run by the owner): Capital One 1.3.0 reads the new deposit heading, the "elevated" student offers, and no longer
+   reads Venture X's "$300 annual travel credit" as a travel rate (its category rates are script-filled from a
+   robots-blocked host, so `base_rate` stays unread). Owner decision: "Venture X Rewards" and "Quicksilver Secured
+   Rewards" are the same cards (`product_key_name` keeps the keys). Fixed: a `fields_lost` regression used to
+   "resolve" itself on the next run (the failing parse became the baseline), so the test branch's resolutions of
+   Venture X and Discover it Student in run 52306098540 are not real; production restores from a fresh local backup.
+   Run 52358163982 (`bankrec offers checks` now prints each check's reason): failed 12, not_seen 1, seen 7. 8 failed
+   because the product has a **major change waiting for review** (offers held as recheck pending): Amex Blue Cash
+   Preferred, Capital One Venture/Savor/Savor for Students/Quicksilver for Students, Chase Freedom Unlimited/Ink
+   Preferred/Sapphire Preferred/Sapphire Reserve. 3 are Bank of America **timeouts** from GitHub runners. Citi Double
+   Cash was **not seen** (pending verification; offers that vary by visit, §27.16). New regressions: Chase Sapphire
+   Preferred `earn_rates_complete`, Sapphire Reserve `foreign_tx_fee_pct`; Amex Blue Cash Preferred read cleanly
+   again. Owner: `bankrec review list` locally (same items as the restored backup).
 2. Create a test branch (e.g. `migration-test`); copy its **direct** connection string (pooling off, no `-pooler`,
    `sslmode=require`).
 3. In your own terminal: `deploy/neon/backup-local.sh`; `read -rs TARGET_DATABASE_URL && export TARGET_DATABASE_URL`;
