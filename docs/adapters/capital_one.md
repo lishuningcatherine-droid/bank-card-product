@@ -41,3 +41,7 @@ alt text; facts are `h3.grv-tw-utility-eyebrow-medium` labels ("Annual fee", "PU
 value; footnote numbers follow sentences directly and are removed. Pages still using the earlier design
 (Quicksilver for Students, Venture X) are read as before.
 
+
+Platinum Secured on the 2026-11 design states its deposit as a feature heading and sentence (`h2` "Refundable
+deposit", then "A $49, $99 or $200 minimum refundable deposit opens your account."); `_pairs` reads `h2` headings
+followed by a `p` as fact pairs, and the deposit pair accepts that label (parser 1.2.0, 2026-12-28).

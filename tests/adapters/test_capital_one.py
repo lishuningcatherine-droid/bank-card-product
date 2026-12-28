@@ -16,7 +16,7 @@ C = FIX / "capital_one"
 
 def test_venture_x_showcase_pairs() -> None:
     c = run_official("capital_one", "venture-x", "www-credit-cards-venture-x.html")
-    assert c.parser_version == "capital_one/1.1.0"
+    assert c.parser_version == "capital_one/1.2.0"
     assert c.name == "Venture X"
     assert c.value("annual_fee_cents") == 39500
     assert (c.value("purchase_apr_min_pct"), c.value("purchase_apr_max_pct")) == (
@@ -186,3 +186,5 @@ def test_new_design_platinum_secured() -> None:
         c.value("purchase_apr_min_pct") == c.value("purchase_apr_max_pct") == Decimal("29.24")
     )  # "PURCHASE RATE"
     assert not [o for o in c.offers if o.value]
+    # "Refundable deposit | A $49, $99 or $200 minimum refundable deposit opens your account." (h2 + p)
+    assert c.value("secured_min_deposit_cents") == 4900

@@ -76,7 +76,7 @@ def _plain(s: str) -> str:
 
 class Adapter(DeclarativeAdapter):
     bank_id = "capital_one"
-    parser_version = "capital_one/1.1.0"
+    parser_version = "capital_one/1.2.0"
 
     # ------------------------------------------------------------------ helpers
     def _pairs(self, page: ClassifiedPage) -> list[tuple[str, str]]:
@@ -89,13 +89,16 @@ class Adapter(DeclarativeAdapter):
             bt = re.sub(r"\s+", " ", doc.node_text(b)).strip() if b is not None else ""
             if ht or bt:
                 out.append((ht, bt))
-        # new design: an eyebrow-style h3 label, its value in the next element with text
-        for h in doc.select('h3[class*="utility-eyebrow"]'):
+        # new design: an eyebrow-style h3 label, or a feature h2 heading ("Refundable deposit") with its sentence in
+        # the next element with text
+        for h in doc.select('h3[class*="utility-eyebrow"], h2[class*="grv-tw-heading"]'):
             sib = h.next
             while sib is not None and (
                 sib.tag in {"-text", "#text", "-comment"} or not doc.node_text(sib).strip()
             ):
                 sib = sib.next
+            if h.tag == "h2" and (sib is None or sib.tag != "p"):
+                continue
             ht = _clean(doc.node_text(h))
             bt = _clean(doc.node_text(sib)) if sib is not None else ""
             if ht and bt:
@@ -149,7 +152,13 @@ class Adapter(DeclarativeAdapter):
                 apr = (body, f"{head} {body}")
             if hl == "credit level" and body:
                 out["credit_profile_guidance"] = ctx.field(body, f"{head} {body}", method="table_cell")
-            if hl == "security deposit" and (amt := parse_money(body)) is not None:
+            # "Security Deposit | $49, $99 or $200 minimum refundable deposit"; new design (2026-11):
+            # "Refundable deposit | A $49, $99 or $200 minimum refundable deposit opens your account."
+            if (
+                hl in {"security deposit", "refundable deposit"}
+                and re.search(r"\bminimum\b[^.]*\bdeposit\b|\bdeposit\b[^.]*\bminimum\b|^\$", body, re.I)
+                and (amt := parse_money(body)) is not None
+            ):
                 out["secured_min_deposit_cents"] = ctx.field(amt, f"{head} {body}", method="table_cell")
         if fee is None:  # small-business template
             line = (
