@@ -150,6 +150,15 @@ Prepared and rehearsed locally; nothing switched. In order — stop at the first
    DESIGN §27.15. Next: one more test-branch run must read those pages without regressions.
    **Offers that vary by visit** (Citi) are observations of a variant, not new versions (DESIGN §27.16, migration
    0018). Test runs migrate the test branch; production must be migrated by hand before its first run of new code.
+   **2026-12-28:** run 44444478487 (2026-11-19, commit d93a8fd) read the Capital One / Citi / Chase / Amex pages
+   again without regressions (7 `parser_regression_resolved`, no new campaigns or versions), but it predates
+   migration 0018, so the variant handling was never run on the test branch. Run 52287425444 (main 93862d7) found
+   the **test branch empty** (0 rows in every table: reset or expired on Neon's side), migrated it from scratch to
+   0018 and filled it from live pages (22 products, 15 new campaigns, 5 tracked cards not linked, sources: 21
+   published / 3 retrieval_failed / 1 rejected_page / 1 rejected_record). That proves the code runs on Neon at 0018,
+   but not "no false versions over existing data". **Next (owner's terminal):** reset the test branch to empty in
+   the Neon console (pg_restore stops on existing objects), redo step 3 from a fresh `backup-local.sh`, dispatch
+   `-f database=test`, then check `bankrec offers versions --since <run start>` is empty.
 2. Create a test branch (e.g. `migration-test`); copy its **direct** connection string (pooling off, no `-pooler`,
    `sslmode=require`).
 3. In your own terminal: `deploy/neon/backup-local.sh`; `read -rs TARGET_DATABASE_URL && export TARGET_DATABASE_URL`;
