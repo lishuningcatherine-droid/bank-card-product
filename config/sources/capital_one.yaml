@@ -15,6 +15,8 @@ sources:
   enabled: true
   priority: 100
   expected_entity: Venture X
+  # renamed "Venture X Rewards" on the page (2026-12-28); same card, history kept (owner 2026-12-28)
+  product_key_name: Venture X
   has_offers: false
   refresh_tier: offer
   notes: static HTML (rendering blocked by robots on card-apis.capitalone.com); verbatim capture 2026-10-13
@@ -157,7 +159,9 @@ sources:
   requires_render: false
   enabled: true
   priority: 100
-  expected_entity: Quicksilver Secured from Capital One
+  # renamed "Quicksilver Secured Rewards" on the page (2026-12-28); same card, history kept (owner 2026-12-28)
+  expected_entity: Quicksilver Secured Rewards
+  product_key_name: Quicksilver Secured
   has_offers: false
   refresh_tier: offer
   notes: static HTML (rendering blocked by robots on card-apis.capitalone.com); verbatim capture 2026-10-13

@@ -54,5 +54,6 @@ followed by a `p` as fact pairs, and the deposit pair accepts that label (parser
   travel credit"; the 10X/5X/2X figures are filled in by script from `card-apis.capitalone.com` (robots-blocked).
   A headline's bonus and perks are split off before rates are read, so the travel credit is not a travel rate. No
   rate is inferred; `base_rate` stays a parser regression (last-good values kept) until the owner decides.
-- The pages now name "Venture X Rewards" and "Quicksilver Secured Rewards"; the names change the canonical key, so
-  expected names are unchanged pending the owner's decision (rename vs. new product).
+- The pages now name "Venture X Rewards" and "Quicksilver Secured Rewards". Owner decision 2026-12-28: same cards,
+  history kept. The sources set `product_key_name` ("Venture X", "Quicksilver Secured"), so the records keep their
+  canonical keys; the published name follows the page (a name change, reviewed like any other change).

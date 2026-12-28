@@ -8,6 +8,7 @@ from decimal import Decimal
 import pytest
 
 from bankrec.classify.classifier import classify
+from bankrec.dedup.canonical import canonical_key
 from bankrec.ingest.common.html import parse_html
 from bankrec.model import NullReason, PageType
 from bankrec.registry.loader import load_registry
@@ -213,3 +214,42 @@ def test_venture_x_2026_12_travel_credit_is_not_a_rate() -> None:
     assert not [r for r in c.reward_rates if r.value and r.value.category == "travel"]
     [o] = [o for o in c.offers if o.value]
     assert (o.value.amount_max, o.value.requirement_min_cents) == (75000, 400000)
+
+
+@pytest.mark.parametrize(
+    ("slug", "page_name", "old_key_name"),
+    [
+        ("quicksilver-secured", "Quicksilver Secured Rewards", "Quicksilver Secured from Capital One"),
+        ("venture-x", "Venture X Rewards", "Venture X"),
+    ],
+)
+def test_renamed_cards_2026_12_keep_their_key(slug: str, page_name: str, old_key_name: str) -> None:
+    """Renamed on the page; the owner decided (2026-12-28) they are the same cards: the record keeps its key."""
+    reg = load_registry(require_sources=False)
+    bank = reg.bank("capital_one")
+    src = next(s for s in reg.sources if s.bank_id == "capital_one" and s.slug == slug)
+    doc = parse_html((C / f"{slug}-2026-12-28.html").read_text())
+    cl = classify(
+        str(src.source_url),
+        doc,
+        src.expected_entity,
+        source_kind="product_detail",
+        heading_selectors=bank.product_heading_selectors,
+    )
+    assert cl.page_type is PageType.official_product_detail, cl
+    c = run_official("capital_one", slug, f"{slug}-2026-12-28.html")
+    assert c.name == page_name
+    key = canonical_key(
+        "capital_one", "credit_card", "consumer", src.product_key_name or c.name, None, "Capital One"
+    )
+    assert key == canonical_key("capital_one", "credit_card", "consumer", old_key_name, None, "Capital One")
+
+
+def test_quicksilver_secured_2026_12() -> None:
+    c = run_official("capital_one", "quicksilver-secured", "quicksilver-secured-2026-12-28.html")
+    assert c.value("annual_fee_cents") == 0
+    assert c.value("is_secured") is True
+    assert (
+        c.value("secured_min_deposit_cents") == 20000
+    )  # "A $200 minimum refundable deposit opens your account."
+    assert [(r.value.category, str(r.value.rate)) for r in c.reward_rates if r.value] == [("other", "1.5")]
