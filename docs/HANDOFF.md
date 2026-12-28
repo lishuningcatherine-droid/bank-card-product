@@ -159,6 +159,13 @@ Prepared and rehearsed locally; nothing switched. In order — stop at the first
    but not "no false versions over existing data". **Next (owner's terminal):** reset the test branch to empty in
    the Neon console (pg_restore stops on existing objects), redo step 3 from a fresh `backup-local.sh`, dispatch
    `-f database=test`, then check `bankrec offers versions --since <run start>` is empty.
+   **2026-12-28, later:** owner restored backup `bankrec-20261228T121327Z` into `migration-test` (verify-target: row
+   counts and revision 0018 match) and re-pointed `DATABASE_URL_TEST` at it. Run 52294129270 saw the restored data
+   (132 products) and made **no new campaigns and no new versions**; 9 campaigns went stale → active, 25/25 cards
+   linked. Still open: 6 parser regressions that keep last-good values (capital_one venture-x `base_rate`,
+   savor-student and quicksilver-student `offer_capture`, platinum-secured `secured_min_deposit_cents`,
+   quicksilver-secured `non_product_page`; discover it-student `official_name,segment`; last good Oct–Nov), and
+   11 of 20 offer checks failed. Page HTML is needed to fix them (`gh run download 52294129270`).
 2. Create a test branch (e.g. `migration-test`); copy its **direct** connection string (pooling off, no `-pooler`,
    `sslmode=require`).
 3. In your own terminal: `deploy/neon/backup-local.sh`; `read -rs TARGET_DATABASE_URL && export TARGET_DATABASE_URL`;
