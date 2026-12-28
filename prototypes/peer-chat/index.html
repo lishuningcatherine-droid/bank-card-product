@@ -200,6 +200,7 @@
   .card.main .role { color: var(--accent-ink); }
   .card h4 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.4; }
   .issuer { font-size: 13px; color: var(--muted); }
+  .seen { font-size: 12px; color: var(--accent-ink); margin-top: 2px; }
   .ph { flex: none; font-size: 12px; color: var(--muted); border: 1px dashed var(--line-2); border-radius: 6px; padding: 0 8px; }
 
   .kv { margin: 14px 0 0 60px; display: grid; grid-template-columns: 0.8fr 1.3fr 1.3fr; gap: 12px 24px; }
@@ -219,6 +220,8 @@
   .detail ul { margin: 4px 0 0; padding-left: 18px; color: var(--ink-2); }
   .detail p { margin: 4px 0 0; color: var(--ink-2); }
   .detail .status { color: var(--accent-ink); }
+  .detail .quote { color: var(--ink-2); font-size: 13px; }
+  .detail a { color: var(--accent-ink); }
 
   .sheet-foot { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line-2); font-size: 13px; color: var(--muted); }
   .sheet-foot .primary { margin-top: 16px; }
@@ -264,13 +267,16 @@
   <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1"></div>
 </div>
 
+<!-- Real catalogue, if exported: python export_cards.py (see README.md). Missing file = sample data. -->
+<script src="cards.data.js"></script>
 <script>
 /* =====================================================================
- * 1. CARD DATA — replace with your own scraped / curated catalogue.
- *    Every entry below is FICTIONAL ("Example Bank") sample data and is
- *    flagged isPlaceholder: true. Do not ship it as real terms.
+ * 1. CARD DATA
+ *    SAMPLE_CARDS: FICTIONAL ("Example Bank") fallback, isPlaceholder.
+ *    Real data: window.BANKREC_PRODUCTS (bankrec API ProductView[])
+ *    is mapped by adaptProduct() below into the same CARDS shape.
  * ===================================================================== */
-const CARDS = [
+const SAMPLE_CARDS = [
   // 稳稳起步包
   { id: 'ex-student-cash', pack: 'starter', role: 'main', name: 'Example 学生现金卡', issuer: 'Example Bank（虚构）',
     annualFee: '$0', signupBonus: '示例：首 3 个月消费满 $300 返 $50', cashbackSummary: '示例：餐饮 2% · 其他 1%',
@@ -342,6 +348,175 @@ const FLAG_REASON = {
   income_high: '收入足够覆盖年费、也更容易拿到较高额度',
   balanced: '你没有特别偏好，日常返现是最不容易出错的选择',
 };
+
+
+/* ---------------------------------------------------------------------
+ * Real catalogue adapter: bankrec ProductView -> CARDS shape.
+ * Only values present in the record are shown; nothing is invented.
+ * ------------------------------------------------------------------- */
+const CATEGORY_ZH = {
+  groceries: '超市', online_grocery: '线上买菜', food_delivery: '外卖', dining: '餐饮', select_travel: '指定旅行',
+  travel: '旅行', car_rental: '租车', airline: '机票', hotel: '酒店', gas: '加油', ev_charging: '充电',
+  entertainment: '娱乐', streaming: '流媒体', transit: '公共交通', online_shopping: '网购', drugstores: '药店',
+  wholesale_clubs: '仓储超市', home_improvement: '家装', office_supply: '办公用品', telecom: '通信',
+  advertising: '广告', shipping: '快递', utilities: '水电', choice: '自选类别', rotating: '轮换类别', other: '其他',
+};
+const CAT_GROUP = {
+  grocery: ['groceries', 'online_grocery', 'wholesale_clubs'],
+  dining: ['dining', 'food_delivery'],
+  online: ['online_shopping'],
+  commute: ['gas', 'transit', 'ev_charging'],
+  travel: ['travel', 'select_travel', 'airline', 'hotel', 'car_rental'],
+};
+const CENTS_PER_POINT = 1.0; // same default the web app shows; points/miles values are estimates
+const usd = (cents) => '$' + (cents / 100).toLocaleString('en-US', { maximumFractionDigits: cents % 100 ? 2 : 0 });
+const num = (v) => (v === null || v === undefined ? null : Number(v));
+const fmtRate = (r) => `${Number(r.rate)}${r.rate_unit === 'pct' ? '%' : 'x'}`;
+const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString('zh-CN', { year: 'numeric', month: 'short', day: 'numeric' }) : '');
+
+function bestOffer(p) {
+  const live = (p.offers || []).filter((o) => o.audience === 'public' && o.state === 'current');
+  const shown = (o) => o.amount_max ?? o.amount_min ?? 0;
+  return live.sort((a, b) => countedBonusCents(b) - countedBonusCents(a) || shown(b) - shown(a))[0] || null;
+}
+
+/* "up to" amounts count $0 (product rule); "starting at"/tiered count their stated minimum. */
+function countedBonusCents(o) {
+  if (!o || o.amount_qualifier === 'up_to') return 0;
+  const amt = o.amount_qualifier === 'exact' ? (o.amount_max ?? o.amount_min) : o.amount_min;
+  if (!amt) return 0;
+  return o.reward_unit === 'cents' ? amt : Math.round(amt * CENTS_PER_POINT);
+}
+
+function fmtOffer(o, p) {
+  if (!o) return p.offer_absent_note || '目前未见公开的开卡奖励';
+  const q = { up_to: '最高 ', starting_at: '至少 ', tiered: '分档，', exact: '' }[o.amount_qualifier] || '';
+  const amt = o.amount_qualifier === 'starting_at' || o.amount_qualifier === 'tiered' ? (o.amount_min ?? o.amount_max) : (o.amount_max ?? o.amount_min);
+  const unit = o.reward_unit === 'cents' ? null : o.reward_unit === 'miles' ? ' 里程' : ' 积分';
+  let text = amt == null ? (o.amount_qualifier === 'starting_at' ? '有开卡奖励（金额见官网）' : '有开卡奖励')
+    : q + (unit ? amt.toLocaleString('en-US') + unit : usd(amt));
+  if (o.requirement_min_cents) {
+    const m = o.qualification_window_months || (o.qualification_window_days ? Math.round(o.qualification_window_days / 30) : null);
+    text += `，${m ? m + ' 个月内' : ''}消费满 ${usd(o.requirement_min_cents)}`;
+  }
+  if (o.amount_qualifier === 'up_to') text += '（实际额度以申请页为准，不计入估值）';
+  return text;
+}
+
+function fmtFee(d) {
+  const fee = num(d.annual_fee_cents);
+  if (fee === null) return '页面未标注';
+  if (fee === 0) return '$0';
+  const intro = num(d.intro_annual_fee_cents);
+  if (intro !== null && d.intro_annual_fee_months) {
+    return `${usd(fee)}（${d.intro_annual_fee_months === 12 ? '首年' : `前 ${d.intro_annual_fee_months} 个月`} ${usd(intro)}）`;
+  }
+  return usd(fee);
+}
+
+function fmtRates(rates) {
+  const sorted = [...rates].sort((a, b) => Number(b.rate) - Number(a.rate));
+  const seen = new Set();
+  const parts = [];
+  for (const r of sorted) {
+    const label = CATEGORY_ZH[r.category] || r.category;
+    if (seen.has(label)) continue;
+    seen.add(label);
+    parts.push(`${label} ${fmtRate(r)}${r.requires_activation ? '（需激活）' : ''}`);
+    if (parts.length === 3) break;
+  }
+  return parts.join(' · ') || '页面未标注返现';
+}
+
+function rateIn(rates, cats) {
+  return Math.max(0, ...rates.filter((r) => cats.includes(r.category) && !r.portal_only).map((r) => Number(r.rate)));
+}
+
+function adaptProduct(p) {
+  const d = p.details || {};
+  if (p.product_type !== 'credit_card' || d.segment === 'business') return null;
+  const rates = p.reward_rates || [];
+  const base = rateIn(rates, ['other']) || 1;
+  const offer = bestOffer(p);
+  const fee = num(d.annual_fee_cents) ?? 0;
+  const g = Object.fromEntries(Object.entries(CAT_GROUP).map(([k, cats]) => [k, rateIn(rates, cats)]));
+  const pointsCard = d.reward_currency === 'points' || d.reward_currency === 'miles' || rates.some((r) => r.rate_unit === 'x');
+
+  const requirements = [];
+  if (d.is_student) requirements.push('学生卡（发卡行页面标注）');
+  if (d.is_secured) requirements.push(d.secured_min_deposit_cents ? `需缴纳押金，${usd(d.secured_min_deposit_cents)} 起` : '需缴纳押金');
+  for (const r of rates) {
+    if (r.cap_cents) requirements.push(`${CATEGORY_ZH[r.category] || r.category} ${fmtRate(r)} 有上限：${usd(r.cap_cents)}${r.cap_period ? '/' + ({ quarterly: '季度', yearly: '年', monthly: '月', annual: '年' }[r.cap_period] || r.cap_period) : ''}${r.post_cap_rate != null ? `，之后 ${Number(r.post_cap_rate)}${r.rate_unit === 'pct' ? '%' : 'x'}` : ''}`);
+    if (r.is_rotating || r.requires_activation) requirements.push(`${CATEGORY_ZH[r.category] || r.category}：${r.is_rotating ? '类别轮换' : ''}${r.requires_activation ? '，需每期激活' : ''}`.replace('：，', '：'));
+  }
+  if (d.foreign_tx_fee_pct != null) requirements.push(Number(d.foreign_tx_fee_pct) === 0 ? '无境外交易费' : `境外交易费 ${Number(d.foreign_tx_fee_pct)}%`);
+  if (offer && offer.eligibility_restrictions) requirements.push(`开卡奖励限制：${offer.eligibility_restrictions}`);
+  if (offer && offer.expiration_date) requirements.push(`开卡奖励截止：${offer.expiration_date}`);
+  requirements.push('信用分要求：发卡行页面通常不写明，排序时按卡型粗估');
+
+  const fit = {
+    starter: d.is_student ? 5 : d.is_secured ? 4 : 0,
+    grocery: d.is_secured ? 0 : Math.max(g.grocery, g.dining, g.online, g.commute) - base + (fee === 0 ? 1 : 0) + (base >= 2 ? 1.5 : 0),
+    travel: d.is_secured || d.is_student ? 0 : Math.max(0, g.travel - base) + (pointsCard ? 1 : 0) + (Number(d.foreign_tx_fee_pct) === 0 ? 0.5 : 0),
+    bonus: countedBonusCents(offer) / 10000, // $100 = 1 point
+  };
+  if (fit.travel < 1.5) fit.travel = 0;
+  if (fit.grocery <= 1) fit.grocery = 0;
+  if (countedBonusCents(offer) < 10000) fit.bonus = 0;
+
+  return {
+    id: p.id,
+    pack: Object.entries(fit).sort((a, b) => b[1] - a[1])[0][0],
+    name: p.name,
+    issuer: p.bank_name + (p.test_only && !/test/i.test(p.bank_name) ? '（测试数据）' : ''),
+    annualFee: fmtFee(d),
+    signupBonus: fmtOffer(offer, p),
+    cashbackSummary: fmtRates(rates),
+    requirements,
+    bestFor: '',
+    isPlaceholder: false,
+    // extra fields only the real catalogue has
+    fit, rates, base, groups: g, annualFeeCents: fee,
+    label: p.label, labelReasons: p.label_reasons || [], missingFields: p.missing_fields || [],
+    recheckPending: !!p.recheck_pending, testOnly: !!p.test_only,
+    checkedAt: p.last_checked_at, sourceUrl: p.official_url,
+    offerQuote: offer ? offer.verbatim_text : '', offerUrl: offer ? offer.offer_url : '',
+  };
+}
+
+const BEST_FOR = {
+  starter: '没有信用记录或刚起步，先建立记录',
+  grocery: (c) => {
+    const top = ['grocery', 'dining', 'online', 'commute'].sort((a, b) => c.groups[b] - c.groups[a])[0];
+    return c.groups[top] > c.base ? `${{ grocery: '买菜、超市', dining: '外卖、下馆子', online: '网购', commute: '通勤、加油' }[top]}开销多的日常卡` : '什么都刷的均一返现兜底卡';
+  },
+  travel: '机票、酒店、境外消费多',
+  bonus: (c) => `近期有正常大额开销，能自然完成门槛：${c.signupBonus}`,
+};
+
+/* Pick main + sub for a pack. Real data: by fit, nudged by what the user said they spend on. */
+function pickCards(packId, profile) {
+  if (DATA_MODE === 'sample') {
+    return CARDS.filter((c) => c.pack === packId)
+      .sort((a, b) => (a.role === 'main' ? 0 : 1) - (b.role === 'main' ? 0 : 1));
+  }
+  const spend = (profile.spend || []).filter((k) => CAT_GROUP[k]);
+  const score = (c) => {
+    let s = c.fit[packId];
+    if (s > 0 && packId === 'grocery' && spend.length) s += Math.max(...spend.map((k) => c.groups[k] - c.base)) * 0.8;
+    if (s > 0 && profile.priority === 'nofee' && c.annualFeeCents > 0) s -= 2;
+    if (s > 0 && c.recheckPending) s -= 0.5;
+    return s;
+  };
+  return CARDS.filter((c) => c.fit[packId] > 0)
+    .map((c) => ({ c, s: score(c) })).sort((a, b) => b.s - a.s).slice(0, 2)
+    .map(({ c }, i) => ({ ...c, role: i === 0 ? 'main' : 'sub', bestFor: typeof BEST_FOR[packId] === 'function' ? BEST_FOR[packId](c) : BEST_FOR[packId] }));
+}
+
+const REAL = window.BANKREC_PRODUCTS && Array.isArray(window.BANKREC_PRODUCTS.items)
+  ? window.BANKREC_PRODUCTS.items.map(adaptProduct).filter(Boolean) : [];
+const DATA_MODE = REAL.length ? 'real' : 'sample';
+const CARDS = DATA_MODE === 'real' ? REAL : SAMPLE_CARDS;
 
 const CREDIT_LEVEL = { none: 0, low: 1, unknown: 1, fair: 2, good: 3 };
 const CREDIT_LABEL = { none: '无记录', low: '670 以下', unknown: '不确定', fair: '670–739', good: '740+' };
@@ -547,7 +722,8 @@ function rankPacks(profile) {
     } else if (pack.id === 'bonus' && flags.has('velocity_high')) {
       caution = '节奏提醒：近期申卡较多，冲刺类奖励被拒的可能更高。';
     }
-    const cards = CARDS.filter((c) => c.pack === pack.id).sort((a, b) => (a.role === 'main' ? 0 : 1) - (b.role === 'main' ? 0 : 1));
+    const cards = pickCards(pack.id, profile);
+    if (!cards.length) score -= 10; // nothing in the catalogue fits this pack: sink it
     return { ...pack, score, reasons, caution, cards, creditGap: level < pack.minCredit };
   }).sort((a, b) => b.score - a.score);
 }
@@ -670,12 +846,40 @@ function renderComposer() {
 /* =====================================================================
  * 6. Report sheet
  * ===================================================================== */
+
+function dataStatus(c) {
+  if (c.isPlaceholder) return '<p class="status">示例占位数据：条款、来源链接与核对时间待补，请以发卡行官网为准。</p>';
+  const label = c.label === 'verified' ? '已核实' : '部分核实';
+  const missing = c.missingFields.length ? `；缺少：${esc(c.missingFields.join('、'))}` : '';
+  const recheck = c.recheckPending ? '；官网页面有变动，正在复核' : '';
+  return `<p>${label}${missing}${recheck}。最近核对：<span class="num">${esc(fmtDate(c.checkedAt))}</span></p>
+    <p><a href="${esc(c.sourceUrl)}" target="_blank" rel="noopener noreferrer">发卡行官网 ↗</a>${
+      c.offerUrl && c.offerUrl !== c.sourceUrl ? ` · <a href="${esc(c.offerUrl)}" target="_blank" rel="noopener noreferrer">奖励页面 ↗</a>` : ''}</p>`;
+}
+
+function dataNotice() {
+  if (DATA_MODE === 'sample') {
+    return '原型说明：下面全部是虚构的 Example Bank 示例数据，年费、奖励、返现均未核对，不能用于申请决策。导出真实卡库后这里会显示来源与核对时间。';
+  }
+  const meta = window.BANKREC_PRODUCTS;
+  const test = CARDS.some((c) => c.testOnly) ? '其中含测试数据（Example Bank，虚构）。' : '';
+  return `数据来自 bankrec 产品库，导出于 <span class="num">${esc(fmtDate(meta.exportedAt))}</span>，共 ${CARDS.length} 张个人信用卡。${test}每张卡的细则里有核对时间和官网链接；积分按 1.0¢/分 粗估，“最高”类奖励不计入估值。`;
+}
+
 let lastFocus = null;
 const CHEVRON = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 function openReportSheet() {
   const p = profile();
   const packs = rankPacks(p);
+  // a card is shown in the highest-ranked pack only; a pack left empty keeps it with a "seen above" note
+  const usedIn = {};
+  for (const pack of packs) {
+    const fresh = pack.cards.filter((c) => !usedIn[c.id]);
+    if (fresh.length) pack.cards = fresh.map((c, i) => ({ ...c, role: i === 0 ? 'main' : 'sub' }));
+    else pack.cards = pack.cards.map((c) => ({ ...c, seenIn: usedIn[c.id] }));
+    pack.cards.forEach((c) => { usedIn[c.id] = usedIn[c.id] || pack.name; });
+  }
   const ans = (i) => state.answers[i] ? state.answers[i].signals.map((s) => s.v).join('、') : '—';
   const profileRows = [['信用', 0], ['消费', 1], ['收入', 2], ['节奏', 3], ['在意', 4]]
     .map(([k, i]) => `<div><dt>${k}</dt><dd>${esc(ans(i))}</dd></div>`).join('');
@@ -684,14 +888,20 @@ function openReportSheet() {
     const match = idx === 0 && pack.score > 0 ? '<span class="match top">最贴合你</span>'
       : pack.creditGap ? '<span class="match">门槛未到</span>'
       : pack.score >= 2 ? '<span class="match">也值得看</span>' : '<span class="match">暂时不急</span>';
+    if (!pack.cards.length) {
+      return `<section class="pack" aria-labelledby="p-${pack.id}"><div class="pack-head">
+        <span class="pack-no num">${String(idx + 1).padStart(2, '0')}</span>
+        <div class="pack-title"><h3 id="p-${pack.id}">${esc(pack.name)}</h3><span class="match">卡库暂无</span></div>
+        <p class="tagline">当前卡库里还没有适合放进这个包的卡。</p></div></section>`;
+    }
     const reasons = pack.reasons.length ? pack.reasons : ['和你目前的回答关联不大，作为备选列出'];
     const cards = pack.cards.map((c) => {
       const did = `d-${c.id}`;
       return `<article class="card ${c.role}">
         <div class="card-top">
           <span class="face" aria-hidden="true"></span>
-          <div class="card-name"><div class="role">${c.role === 'main' ? '主力卡' : '副卡'}</div><h4>${esc(c.name)}</h4><div class="issuer">${esc(c.issuer)}</div></div>
-          ${c.isPlaceholder ? '<span class="ph">待核对</span>' : ''}
+          <div class="card-name"><div class="role">${c.role === 'main' ? '主力卡' : '副卡'}</div><h4>${esc(c.name)}</h4><div class="issuer">${esc(c.issuer)}</div>${c.seenIn ? `<div class="seen">同一张卡也在上面的「${esc(c.seenIn)}」里</div>` : ''}</div>
+          ${c.isPlaceholder ? '<span class="ph">待核对</span>' : c.recheckPending ? '<span class="ph">复核中</span>' : c.label === 'partially_verified' ? '<span class="ph">部分核实</span>' : ''}
         </div>
         <dl class="kv">
           <div><dt>年费</dt><dd class="num">${esc(c.annualFee)}</dd></div>
@@ -702,7 +912,8 @@ function openReportSheet() {
         <div class="detail" id="${did}" hidden>
           <h5>申请条件</h5><ul>${c.requirements.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
           <h5>适合</h5><p>${esc(c.bestFor)}</p>
-          <h5>数据状态</h5><p class="status">${c.isPlaceholder ? '示例占位数据：条款、来源链接与核对时间待补，请以发卡行官网为准。' : '已核对'}</p>
+          ${c.offerQuote ? `<h5>开卡奖励原文</h5><p class="quote">“${esc(c.offerQuote)}”</p>` : ''}
+          <h5>数据状态</h5>${dataStatus(c)}
         </div>
       </article>`;
     }).join('');
@@ -732,7 +943,7 @@ function openReportSheet() {
       <h2 id="sheet-title">按你的情况，先看「${esc(packs[0].name)}」</h2>
       <p class="lede">我把卡按用途拼成了几个包：每包一张主力卡加一张副卡，按和你的匹配程度从上往下排。</p>
       <dl class="profile">${profileRows}</dl>
-      <p class="notice">原型说明：下面全部是虚构的 Example Bank 示例数据，年费、奖励、返现均未核对，不能用于申请决策。接入真实卡库后这里会显示来源与核对时间。</p>
+      <p class="notice">${dataNotice()}</p>
       ${packHtml}
       <div class="sheet-foot">
         这不是财务建议。条款随时会变，申请前请以发卡行官网为准。我们不收取任何发卡行的推广费用。
