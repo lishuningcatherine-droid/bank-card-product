@@ -605,7 +605,10 @@ class Pipeline:
                 set(pol["required"][t]) | set(pol["key"][t]) | set(pol.get("conditional", {}).get(t, []))
             )
         lost = sorted((set(sp.last_found_fields or []) & tracked) - found_now)
-        if lost and sp.health == "healthy":
+        if lost and sp.last_successful_parse_at is not None:
+            # Still lost on a later run: the incident stays open (one alert, deduplicated) and the fields found by the
+            # last successful parse stay the baseline. Before 2026-12-28 the baseline was overwritten here, so the
+            # next run saw nothing lost and "resolved" the regression without a good parse (DESIGN §21.6).
             self._regression(
                 src, sp, bank.bank_id, fr.url, f"fields_lost:{','.join(lost)}", parser_version, out
             )
@@ -614,7 +617,7 @@ class Pipeline:
             sp.consecutive_failures = 0
             sp.last_successful_parse_at = fr.retrieved_at
             resolve(self.s, self.settings, src.source_id, self.now())
-        sp.last_found_fields = sorted(found_now)
+            sp.last_found_fields = sorted(found_now)
         sp.last_content_sha256, sp.last_parser_version = snap.content_sha256, parser_version
         sp.last_snapshot_id, sp.last_changed_at = snap.snapshot_id, fr.retrieved_at
         statuses = {v.status for _, _, v, _ in out.candidates}

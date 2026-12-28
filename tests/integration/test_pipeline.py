@@ -195,7 +195,15 @@ def test_parser_regression_alerts_downgrades_and_resolves(session, settings, tmp
         )
         r2 = run(session, settings, reg, [source(reg, "secured", broken2)])
         assert session.scalar(select(func.count()).select_from(S.Alert)) == 1
-        assert not r2.alerts or not r2.alerts[0]["new_incident"]
+        assert r2.alerts and not r2.alerts[0]["new_incident"]
+        # a second run that still cannot read the field neither resolves the incident nor accepts the loss
+        session.expire_all()
+        assert session.scalar(select(S.Alert)).state == "open"
+        assert _product(session, "Example Bank Secured Card").recheck_pending
+        r3 = run(session, settings, reg, [source(reg, "secured", broken)])
+        assert r3.alerts and r3.alerts[0]["kind"].startswith("fields_lost")
+        session.expire_all()
+        assert session.scalar(select(S.Alert)).state == "open"
         # good parse resolves
         run(session, settings, reg, [source(reg, "secured")])
         session.expire_all()

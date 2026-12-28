@@ -759,6 +759,9 @@ default: major                           # any field not listed is major
   4. Every published product and offer with a field whose provenance is that source gets `recheck_pending=true,
      recheck_reason=parser_failure`, which makes it **Partially verified** and excludes it from recommendations. The revalidation tags are enqueued.
   5. The flag clears automatically on the next successful parse that confirms the values, or through `bankrec review approve`.
+  6. For (c), the baseline is the field set of the **last successful parse**: a run that still cannot read the field
+     keeps the incident open and does not replace the baseline (fixed 2026-12-28; before, the second failing run
+     "resolved" the regression because the failing run had become the baseline).
 - A **retrieval** failure (blocked, timeout) is not a parser regression. It goes to the retrieval-failure report and manual capture, and
   the stale window handles the downgrade if it continues.
 
