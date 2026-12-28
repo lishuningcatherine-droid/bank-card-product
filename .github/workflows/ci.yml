@@ -55,9 +55,15 @@ jobs:
       - name: Dependency audit
         # --no-emit-project: the project itself is an editable install with no hash, which pip refuses in
         # hash-checking mode. The audit checks the exact pinned (hashed) runtime dependencies from uv.lock.
+        #
+        # Ignored: CVE-2026-137940 (pillow 13.0.0, ImageMath integer divide/modulo of INT32_MIN by -1 crashes the
+        # process). No fixed release exists yet; 13.0.0 is the latest. pillow comes in only through pdfplumber, and
+        # neither this project nor any installed dependency uses PIL.ImageMath (checked 2026-12-28), so the
+        # vulnerable code path is never reached. TODO: once a fixed pillow is released, upgrade pillow
+        # (uv lock --upgrade-package pillow) and delete this --ignore-vuln.
         run: |
           uv export --frozen --no-dev --no-emit-project --format requirements-txt > /tmp/req.txt
-          uv run pip-audit --require-hashes --disable-pip -r /tmp/req.txt
+          uv run pip-audit --require-hashes --disable-pip -r /tmp/req.txt --ignore-vuln CVE-2026-137940
 
   web:
     runs-on: ubuntu-latest
