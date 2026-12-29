@@ -142,6 +142,8 @@ class Renderer:
                 loc = page.locator(sel)
                 if loc.count():
                     loc.first.click()
+                    # a collapsed panel's content is rendered by the page script after the click (Chase 2026-12)
+                    page.wait_for_timeout(1_000)
                     clicked.append(sel)
             location = self._location(page, source.location_steps) if source.location_steps else None
             html = page.content()

@@ -22,7 +22,8 @@ from bankrec.ingest.common import extract as X
 from bankrec.model import ExtractionContext, Sourced
 
 _OFFER = re.compile(
-    r"^Earn an? \$[\d,]+ bonus statement credit when you (?:open .+? and )?spend \$[\d,]+ in the first \d+ months\b",
+    # "Earn a $100 bonus statement credit when you ..."; 2026-12-29: "Earn a $100 statement credit when you open ..."
+    r"^Earn an? \$[\d,]+ (?:bonus )?statement credit when you (?:open .+? and )?spend \$[\d,]+ in the first \d+ months\b",
     re.IGNORECASE,
 )
 _EARN = re.compile(
@@ -35,14 +36,22 @@ _EVERY = re.compile(r"earn unlimited \d(?:\.\d)?x miles on every purchase you ma
 
 class Adapter(DeclarativeAdapter):
     bank_id = "discover"
-    parser_version = "discover/1.0.0"
+    parser_version = "discover/1.1.0"
 
     def product_name(self, page: ClassifiedPage) -> str | None:
         # The travel page's h1 is the category ("Travel Credit Card"); the curated name is used when stated.
         expected = page.source.expected_entity
         if page.doc is not None and expected.lower() in X.norm_ws(page.doc.text).lower():
             return expected
-        return super().product_name(page)
+        name = super().product_name(page)
+        if name is None and page.doc is not None:
+            # the page design seen 2026-12-29 has no h1: the card name is the hero's eyebrow heading
+            # (<h2 data-testid="eyebrow">Discover it Student Cash Back</h2>), when the page title names the same card
+            for n in page.doc.select('h2[data-testid="eyebrow"]'):
+                t = X.norm_ws(page.doc.node_text(n)).strip()
+                if t and len(t) <= 60 and t.lower() in page.doc.title.lower():
+                    return t
+        return name
 
     def statements(self, page: ClassifiedPage, key: str, fallback: str | None) -> list[str]:
         doc = page.doc
@@ -59,7 +68,7 @@ class Adapter(DeclarativeAdapter):
             # Miles: the tile names travel and everyday purchases; the FAQ says it plainly ("you'll earn unlimited
             # 1.5x miles on every purchase you make, every day.")
             out += [m.group(0) for ln in lines if (m := _EVERY.search(ln))][:1]
-            return out
+            return list(dict.fromkeys(out))  # the 2026-12 design repeats the rotating tile's sentence
         if key in ("credit", "benefit", "offer_footnote", "offer_tier"):
             return []
         return super().statements(page, key, fallback)

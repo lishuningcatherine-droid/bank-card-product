@@ -257,6 +257,9 @@ sources:
   priority: 100
   expected_entity: Chase Sapphire Reserve® Credit Card
   has_offers: true
+  # page design of 2026-12-29: benefits are collapsed panels, rendered only when opened; "No foreign transaction
+  # fees" is in the "Your points get you more" panel (tests/fixtures/chase/chase-sapphire-reserve-2026-12-29...)
+  expand_selectors: ['button[aria-controls]:has-text("Your points get you more")']
   notes: card page on creditcards.chase.com; verbatim capture 2026-10-13
 - bank_id: chase
   slug: air-canada-aeroplan

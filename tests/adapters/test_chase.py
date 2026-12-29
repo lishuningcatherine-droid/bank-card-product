@@ -19,7 +19,7 @@ def test_sapphire_preferred() -> None:
     c = run_official(
         "chase", "chase-sapphire-preferred", "creditcards-rewards-credit-cards-sapphire-preferred.html"
     )
-    assert c.parser_version == "chase/1.0.0"
+    assert c.parser_version == "chase/1.1.0"
     assert c.name == "Chase Sapphire Preferred® Credit Card"
     # The site header's "No Annual Fee (15)" filter label must not be read as this card's fee.
     assert c.value("annual_fee_cents") == 9500
@@ -233,3 +233,22 @@ def test_new_card_marketplace_template() -> None:
     assert rates(c)["other"] == ("1pct", None)
     # "Get a $50 Instacart credit automatically upon approval" is not a cash or points welcome bonus.
     assert not [o for o in c.offers if o.value]
+
+
+# ---- rendered pages of 2026-12-29 (tests/fixtures/chase/RETRIEVED.txt)
+def test_sapphire_preferred_2026_12_shared_peloton_footnote_is_not_an_unread_rate() -> None:
+    """The footnote "10X or 5X total points on eligible Peloton ... purchases: You'll earn a total of 10 (Sapphire
+    Reserve ...) or 5 (Sapphire Preferred)" states several cards' rates; it made earn_rates_complete ambiguous."""
+    c = run_official("chase", "chase-sapphire-preferred", "chase-sapphire-preferred-2026-12-29.rendered.html")
+    assert c.value("earn_rates_complete") is True
+    assert not any("10X or" in n for n in c.notes)
+    assert c.value("annual_fee_cents") == 9500 and c.value("foreign_tx_fee_pct") == 0
+
+
+def test_sapphire_reserve_2026_12_collapsed_benefits_are_not_read_from_the_menu() -> None:
+    """The capture had the benefit panels closed (the page renders a panel only when opened), so "No foreign
+    transaction fees" is not in its text; the menu link "No Foreign Transaction Fee" is not evidence for this card.
+    The source now opens that panel when rendering (config/sources/chase.yaml expand_selectors)."""
+    c = run_official("chase", "chase-sapphire-reserve", "chase-sapphire-reserve-2026-12-29.rendered.html")
+    assert c.value("foreign_tx_fee_pct") is None
+    assert c.value("annual_fee_cents") == 79500

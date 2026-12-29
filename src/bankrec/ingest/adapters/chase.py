@@ -85,7 +85,7 @@ def _plain(s: str) -> str:
 
 class Adapter(DeclarativeAdapter):
     bank_id = "chase"
-    parser_version = "chase/1.0.0"
+    parser_version = "chase/1.1.0"
 
     # ------------------------------------------------------------------ name
     def product_name(self, page: ClassifiedPage) -> str | None:
@@ -308,6 +308,11 @@ class Adapter(DeclarativeAdapter):
             for line in out:
                 if re.search(r"\bAPR\b", line):
                     continue  # APR statements are never earn statements (split pieces would lose the word "APR")
+                if re.match(r"\d+(?:\.\d+)?X or \d+(?:\.\d+)?X\b", line.strip(), re.I):
+                    # a footnote shared by several cards: "10X or 5X total points on eligible Peloton ... purchases:
+                    # You'll earn a total of 10 (Sapphire Reserve ...) or 5 (Sapphire Preferred) points" (2026-12-29);
+                    # this card's own rate is in its own tile ("Earn 5x total points on eligible Peloton ...")
+                    continue
                 # one sentence, then one rate clause at a time ("Earn 3 Avios ... In addition earn 2 Avios ...")
                 sentences = re.split(r"(?<=[a-z*®])\.[*†‡¤]*\s+(?=[A-Z])", line.strip())
                 # "... at grocery stores. Through December 31, 2026, these purchases will earn 3X points per $1
