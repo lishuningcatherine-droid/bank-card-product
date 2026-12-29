@@ -252,3 +252,12 @@ def test_sapphire_reserve_2026_12_collapsed_benefits_are_not_read_from_the_menu(
     c = run_official("chase", "chase-sapphire-reserve", "chase-sapphire-reserve-2026-12-29.rendered.html")
     assert c.value("foreign_tx_fee_pct") is None
     assert c.value("annual_fee_cents") == 79500
+
+
+def test_sapphire_reserve_2026_12_second_template_with_the_panel_opened() -> None:
+    """Chase served a second, older-style template to the next render the same day (271 KB, benefit links open
+    modals); with the configured panel click, "No foreign transaction fees†" is in the page and is read."""
+    c = run_official("chase", "chase-sapphire-reserve", "chase-sapphire-reserve-2026-12-29-b.rendered.html")
+    assert c.value("foreign_tx_fee_pct") == 0
+    assert (c.fields["foreign_tx_fee_pct"].span_text or "").startswith("No foreign transaction fees")
+    assert c.value("annual_fee_cents") == 79500 and c.value("earn_rates_complete") is True
