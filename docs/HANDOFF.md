@@ -180,6 +180,12 @@ Prepared and rehearsed locally; nothing switched. In order — stop at the first
    Cash was **not seen** (pending verification; offers that vary by visit, §27.16). New regressions: Chase Sapphire
    Preferred `earn_rates_complete`, Sapphire Reserve `foreign_tx_fee_pct`; Amex Blue Cash Preferred read cleanly
    again. Owner: `bankrec review list` locally (same items as the restored backup).
+   **2026-12-29:** Chase 1.1.0 (shared Peloton footnote skipped; Sapphire Reserve opens its "Your points get you
+   more" panel when rendering, since one of the two templates Chase serves renders benefit panels only when opened)
+   and Discover 1.1.0 (name from the hero eyebrow without h1; "$100 statement credit" offer). Run 52433201024
+   (queued 24 min for a GitHub runner): both Chase regressions resolved on a good parse, no open regressions on
+   tracked cards, no new campaigns or versions. Offer checks still failed 12: 9 wait for the owner's review of
+   major changes, 3 Bank of America timeouts; Citi Double Cash not seen.
 2. Create a test branch (e.g. `migration-test`); copy its **direct** connection string (pooling off, no `-pooler`,
    `sslmode=require`).
 3. In your own terminal: `deploy/neon/backup-local.sh`; `read -rs TARGET_DATABASE_URL && export TARGET_DATABASE_URL`;
