@@ -19,7 +19,7 @@ def test_sapphire_preferred() -> None:
     c = run_official(
         "chase", "chase-sapphire-preferred", "creditcards-rewards-credit-cards-sapphire-preferred.html"
     )
-    assert c.parser_version == "chase/1.1.0"
+    assert c.parser_version == "chase/1.2.0"
     assert c.name == "Chase Sapphire Preferred® Credit Card"
     # The site header's "No Annual Fee (15)" filter label must not be read as this card's fee.
     assert c.value("annual_fee_cents") == 9500
@@ -261,3 +261,23 @@ def test_sapphire_reserve_2026_12_second_template_with_the_panel_opened() -> Non
     assert c.value("foreign_tx_fee_pct") == 0
     assert (c.fields["foreign_tx_fee_pct"].span_text or "").startswith("No foreign transaction fees")
     assert c.value("annual_fee_cents") == 79500 and c.value("earn_rates_complete") is True
+
+
+@pytest.mark.parametrize(
+    ("slug", "fixture", "lo", "hi"),
+    [
+        ("chase-sapphire-preferred", "chase-sapphire-preferred-2026-12-29.rendered.html", "19.49", "27.74"),
+        ("chase-sapphire-reserve", "chase-sapphire-reserve-2026-12-29.rendered.html", "19.74", "28.24"),
+        ("chase-sapphire-reserve", "chase-sapphire-reserve-2026-12-29-b.rendered.html", "19.74", "28.24"),
+    ],
+)
+def test_sapphire_2026_12_apr_after_the_bar_in_the_fee_line(
+    slug: str, fixture: str, lo: str, hi: str
+) -> None:
+    """Both Sapphire templates state the APR only in the hero line "$95 annual fee† | 19.49%–27.74% variable APR.†";
+    without reading it the APR was dropped and the publish diff raised a major change (review items 412/413)."""
+    c = run_official("chase", slug, fixture)
+    assert c.value("purchase_apr_min_pct") == Decimal(lo)
+    assert c.value("purchase_apr_max_pct") == Decimal(hi)
+    assert c.value("purchase_apr_variable") is True
+    assert "variable APR" in (c.fields["purchase_apr_min_pct"].span_text or "")

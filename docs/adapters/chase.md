@@ -18,6 +18,12 @@
 | Earn rates | Rate-led statements ("3x points on dining", "Earn 3% on…", Sapphire tiles "5x points" + "on Chase Travel"). Multi-rate sentences are split. Co-brand partner earn is mapped to `airline` / `hotel`. |
 | Welcome offer | The "NEW CARDMEMBER OFFER" block, only when it reads "Earn <amount> …". A struck-out previous amount is hidden by the shared text renderer. |
 
+## 2026-12-29: APR in the Sapphire hero line (parser 1.2.0)
+
+Both Sapphire templates state the APR only after a bar in the fee line, "$795 annual fee† ; $195 for each authorized
+user†* | 19.74%–28.24% variable APR.†", with no separate APR block. When no APR block is found, the APR is read from the
+text after the bar in the fee line (`_blocks`). Tests: `test_sapphire_2026_12_apr_after_the_bar_in_the_fee_line`.
+
 ## Known limitations
 
 - **Pricing & Terms pages are robots-disallowed.** `sites.chase.com/robots.txt` is `User-agent: * / Disallow: /`.

@@ -186,6 +186,10 @@ Prepared and rehearsed locally; nothing switched. In order — stop at the first
    (queued 24 min for a GitHub runner): both Chase regressions resolved on a good parse, no open regressions on
    tracked cards, no new campaigns or versions. Offer checks still failed 12: 9 wait for the owner's review of
    major changes, 3 Bank of America timeouts; Citi Double Cash not seen.
+   **Owner review of major changes (local DB, items 410–413):** Chase 1.2.0 reads the APR from the Sapphire hero
+   line "$95 annual fee† | 19.49%–27.74% variable APR.†" (both templates); without it 412/413 proposed removing the
+   published APR. Reward-rate diffs compare the quoted `text` too, so wording-only edits (411, and the rates in 410)
+   are raised as major changes; open question for the owner whether wording-only edits may publish as minor.
 2. Create a test branch (e.g. `migration-test`); copy its **direct** connection string (pooling off, no `-pooler`,
    `sslmode=require`).
 3. In your own terminal: `deploy/neon/backup-local.sh`; `read -rs TARGET_DATABASE_URL && export TARGET_DATABASE_URL`;

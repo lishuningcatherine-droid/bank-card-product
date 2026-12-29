@@ -85,7 +85,7 @@ def _plain(s: str) -> str:
 
 class Adapter(DeclarativeAdapter):
     bank_id = "chase"
-    parser_version = "chase/1.1.0"
+    parser_version = "chase/1.2.0"
 
     # ------------------------------------------------------------------ name
     def product_name(self, page: ClassifiedPage) -> str | None:
@@ -141,6 +141,11 @@ class Adapter(DeclarativeAdapter):
             # also "APRFlex for Business variable APR: 17.99%–28.74%.†" (2026-10-14)
             if "apr" not in out and re.match(r"^APR(?:\s*|[A-Z][^:\n]{0,40}APR:\s*)\d{1,2}(?:\.\d+)?%", ln):
                 out["apr"] = ln
+        # Sapphire hero line (2026-12): "$95 annual fee† | 19.49%–27.74% variable APR.†" — the APR follows the bar.
+        if "apr" not in out and (
+            m := re.search(r"\|\s*(\d{1,2}(?:\.\d+)?%[^|\n]*\bAPR\b[^|\n]*)", out.get("fee", ""))
+        ):
+            out["apr"] = m.group(1).strip()
         for key, sel in (("fee", "[class*='aprfee--fee'] p"), ("apr", "[class*='aprfee--apr'] p")):
             if key not in out:
                 for n in doc.select(sel):
