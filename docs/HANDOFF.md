@@ -228,6 +228,11 @@ Prepared and rehearsed locally; nothing switched. In order — stop at the first
    published 14, retrieval_failed 3 (Bank of America timeouts); no new regressions, campaigns or versions; checks
    seen 9, failed 8, not_seen 4. Its review items carry stored page text. Next: owner review on production, then
    step 7 (scheduler).
+   **Owner review on production, 2026-12-30 (done):** approved 417, 418, 420, 421, 422, 424, 425 (checked against a later
+   capture of the same content, e01a022) and 433, 434, 435 (re-raised by the fixed parsers); rejected 431 Venture X
+   (script-filled rates) and 432 Venture (portal 5X travel rate unverified). Open: duplicate proposals 426–430, 436;
+   Venture X needs another way to read its rates. Owner idea: a more "live" site — proposed more frequent offer
+   runs, fewer reviews for evidenced additions, and a visible "checked N hours ago"; not decided.
 6. (Your choice) point the API at Neon (`DATABASE_URL`, read-only `API_DATABASE_URL` with role `bankrec_api`), redeploy.
 7. **Last:** `gh variable set BANKREC_SCHEDULER --body github` (daily 06:15 UTC). Stop: `gh variable delete
    BANKREC_SCHEDULER`. Rollback table in the runbook; the local volume is never touched.
