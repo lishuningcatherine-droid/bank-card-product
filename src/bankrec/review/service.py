@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from pathlib import Path
 from typing import Any
 
 from sqlalchemy import select
@@ -14,6 +13,7 @@ from bankrec.candidate import ProductCandidate
 from bankrec.db import prod as P
 from bankrec.db import staging as S
 from bankrec.ingest.pipeline import rehydrate
+from bankrec.ingest.snapshot import snapshot_text
 from bankrec.model import ExtractionContext, NullReason, PageType, ProvenanceClass, Sourced
 from bankrec.publish.changes import diff_product, jsonable
 from bankrec.publish.merge import MergedOffer, Meta, merge, meta_priority
@@ -104,9 +104,7 @@ def show(session: Session, item_id: int) -> dict[str, Any]:
     }
     for c, meta, row in _candidates(session, it):
         snap = session.get(S.PageSnapshot, row.snapshot_id) if row.snapshot_id else None
-        excerpt = ""
-        if snap and Path(snap.text_path).exists():
-            excerpt = Path(snap.text_path).read_text(encoding="utf-8")[:1500]
+        excerpt = (snapshot_text(session, snap) or "")[:1500]
         out["candidates"].append(
             {
                 "source_id": meta.source_id,
@@ -186,7 +184,12 @@ def approve(
             product = existing
         for c, meta, _ in cands:
             snap = session.get(S.PageSnapshot, meta.snapshot_id) if meta.snapshot_id else None
-            text = Path(snap.text_path).read_text(encoding="utf-8") if snap is not None else ""
+            text = snapshot_text(session, snap) if snap is not None else ""
+            if text is None:
+                raise ReviewError(
+                    f"the page text of snapshot {meta.snapshot_id} is not stored (captured on another machine "
+                    "before revision 0019); a later run re-captures the page and raises a new review item"
+                )
             v = validate(c, text, bank.official_domains)
             for ov in v.offers:
                 if ov.status != "reject":
@@ -266,11 +269,10 @@ def edit(
     cands = _candidates(session, it)
     for c, meta, row in cands:
         snap = session.get(S.PageSnapshot, meta.snapshot_id) if meta.snapshot_id else None
-        if snap is None or not Path(snap.text_path).exists():
+        text = snapshot_text(session, snap)
+        if text is None:
             continue
-        ctx = ExtractionContext(
-            Path(snap.text_path).read_text(encoding="utf-8"), 1.0, ProvenanceClass.official_page
-        )
+        ctx = ExtractionContext(text, 1.0, ProvenanceClass.official_page)
         s = ctx.field(value, evidence, method="manual_review", name=field)
         if s.present:
             c.fields[field] = Sourced(**{**s.model_dump(), "value": value})

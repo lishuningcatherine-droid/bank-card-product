@@ -31,7 +31,7 @@ from bankrec.ingest.common.html import parse_html
 from bankrec.ingest.common.pdf import pdf_to_text
 from bankrec.ingest.fetch import FetchResult
 from bankrec.ingest.quality import assess as assess_capture
-from bankrec.ingest.snapshot import store
+from bankrec.ingest.snapshot import put_text, store
 from bankrec.model import EXTRACTABLE_PAGE_TYPES, ApyTier, FeeWaiver, NullReason
 from bankrec.publish.changes import diff_offers, diff_product, jsonable
 from bankrec.publish.merge import MergedOffer, MergedProduct, Meta, merge, meta_priority
@@ -409,6 +409,7 @@ class Pipeline:
             outcome=pre.failure.value if pre and pre.failure else "ok",
             capture_conditions=fr.capture_conditions,
             supporting_responses=[{"url": r["url"], "status": r["status"]} for r in fr.supporting_responses],
+            text_sha256=put_text(self.s, text, self.now()),
         )
         snap_row = self.s.merge(snap_row)
         if pre is not None and pre.failure is not None:

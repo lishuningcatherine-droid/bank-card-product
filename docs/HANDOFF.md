@@ -216,6 +216,12 @@ Prepared and rehearsed locally; nothing switched. In order — stop at the first
    parser faults, fixed before the owner decides: Capital One 1.4.0 reads "with Capital One Entertainment" as a portal
    rate (item 419 had a flat 5% entertainment rate); Chase 1.3.0 reads the Sapphire Reserve 5x Lyft rate with its end
    date 2027-09-30 (item 423 had a footnote heading without a date) and dates the Freedom Unlimited 2% Lyft rate.
+   Owner: rejected 415, 416, 419, 423; 422 (Ink Business Preferred APR max 26.99% → 28.74%, page "APR 17.99%–28.74%
+   variable APR") reads correctly. **Every approval failed** (FileNotFoundError: the page text was on the GitHub
+   runner's discarded disk); nothing was written. Owner decision: plan A, page text in the database (DESIGN §27.17,
+   migration 0019). Next: `bankrec db upgrade` locally and on the production branch, `bankrec db
+   store-snapshot-texts` on both (from the Mac, where the local history's files are), merge to main, one watched
+   production run; then approve the re-raised items (417, 418, 420, 421, 422, 424, 425 are unrecoverable as raised).
 6. (Your choice) point the API at Neon (`DATABASE_URL`, read-only `API_DATABASE_URL` with role `bankrec_api`), redeploy.
 7. **Last:** `gh variable set BANKREC_SCHEDULER --body github` (daily 06:15 UTC). Stop: `gh variable delete
    BANKREC_SCHEDULER`. Rollback table in the runbook; the local volume is never touched.

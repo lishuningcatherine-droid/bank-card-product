@@ -325,3 +325,41 @@ def test_schedule_lock_and_crontab(engine) -> None:  # type: ignore[no-untyped-d
     finally:
         for lk in (a1, a2, o2):
             lk.release()
+
+
+def test_approve_reads_page_text_from_the_database_when_the_file_is_gone(  # type: ignore[no-untyped-def]
+    session, settings, tmp_path
+) -> None:
+    """A GitHub runner's disk is discarded after the run (production review 2026-12-30: every approval failed with
+    FileNotFoundError). The page text is stored once in snapshot_texts (0019) and evidence is checked from there."""
+    reg = registry()
+    run(session, settings, reg)
+    f = mutate(tmp_path, "savings_high_yield.html", "4.00% APY", "4.60% APY")
+    run(session, settings, reg, [source(reg, "high-yield", f)])
+    texts = session.scalar(select(func.count()).select_from(S.SnapshotText))
+    run(session, settings, reg, [source(reg, "high-yield", f)])  # the same page again: a new snapshot, the same text
+    snaps = list(session.scalars(select(S.PageSnapshot)))
+    assert snaps and all(s.text_sha256 for s in snaps)
+    assert session.scalar(select(func.count()).select_from(S.SnapshotText)) == texts
+    for s in snaps:
+        Path(s.text_path).unlink(missing_ok=True)
+    item = session.scalar(select(S.ManualReviewItem).where(S.ManualReviewItem.reason_code == "major_change"))
+    assert R.show(session, item.id)["candidates"][0]["snapshot_excerpt"]
+    assert R.approve(session, reg, item.id, reviewer="alice", note="checked", now=NOW) == "published"
+    session.commit()
+    p = session.scalar(select(P.Product).where(P.Product.official_name == "Example Bank High Yield Savings"))
+    assert p.savings.apy_pct == Decimal("4.60")
+
+
+def test_approve_without_any_stored_text_says_why(session, settings, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    reg = registry()
+    run(session, settings, reg)
+    f = mutate(tmp_path, "savings_high_yield.html", "4.00% APY", "4.60% APY")
+    run(session, settings, reg, [source(reg, "high-yield", f)])
+    for s in session.scalars(select(S.PageSnapshot)):  # a snapshot from before 0019, captured on another machine
+        s.text_sha256 = None
+        Path(s.text_path).unlink(missing_ok=True)
+    session.flush()
+    item = session.scalar(select(S.ManualReviewItem).where(S.ManualReviewItem.reason_code == "major_change"))
+    with pytest.raises(R.ReviewError, match="not stored"):
+        R.approve(session, reg, item.id, reviewer="alice", note="checked", now=NOW)

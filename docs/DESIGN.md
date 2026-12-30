@@ -1770,3 +1770,20 @@ Schema changes and the scheduled workflow: the workflow migrates the **test** ta
 production; for production it runs `bankrec db check-revision` and stops if the database is behind the code.
 Production is migrated by hand (docs/NEON_MIGRATION.md) before the first run of new code.
 
+
+### 27.17 Page text stored in the database (owner 2026-12-30)
+Snapshot files are written to the disk of the machine that captured them, and a GitHub runner's disk is discarded after
+the run. On the first watched production run (52687307329) every review approval failed: approval checks each value's
+evidence against the page text, and the text file no longer existed. Owner decision: keep the text in the database.
+
+- `staging.snapshot_texts` (migration 0019): each distinct extracted page text once, zlib-compressed, keyed by its
+  SHA-256; `page_snapshots.text_sha256` points to it. About 7.5 KB per page compressed (measured on the 2026-12
+  fixtures); an unchanged page adds no text. Raw HTML stays file-only.
+- Every reader goes through `ingest.snapshot.snapshot_text` (database first, then the local file): review `show`,
+  `approve`, `edit`, and the tracker's excerpt verification.
+- Snapshots captured before 0019 have no stored text. `bankrec db store-snapshot-texts` loads it from the files on the
+  machine that captured them (the owner's Mac for the local history); runner snapshots before 0019 cannot be
+  recovered, and approving their review items fails with a message saying so. A later run re-captures the page and
+  raises a new item.
+- Production is never migrated by a workflow: the owner runs `bankrec db upgrade` on the production
+  branch; until then scheduled runs stop at `db check-revision` before writing anything.

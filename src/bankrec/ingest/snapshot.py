@@ -5,8 +5,11 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import zlib
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 VOLATILE = [
     r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b",  # uuids
@@ -64,3 +67,38 @@ def store(
     return StoredSnapshot(
         f"{run_id}/{raw_sha}", raw_path, text_path, raw_sha, content_hash(text, extra_volatile)
     )
+
+
+# ---------------------------------------------------------------------------------- page text in the database
+# Snapshot files stay on the machine that captured them, and a GitHub runner's disk is discarded after the run. The
+# page text is also kept in staging.snapshot_texts (once per distinct text), so evidence checks work anywhere.
+
+
+def put_text(session: Any, text: str, now: datetime) -> str:
+    """Store ``text`` once (zlib-compressed) and return its SHA-256."""
+    from sqlalchemy.dialects.postgresql import insert
+
+    from bankrec.db import staging as S
+
+    data = text.encode("utf-8")
+    key = sha256(data)
+    session.execute(
+        insert(S.SnapshotText)
+        .values(text_sha256=key, body=zlib.compress(data, 9), size=len(data), stored_at=now)
+        .on_conflict_do_nothing(index_elements=["text_sha256"])
+    )
+    return key
+
+
+def snapshot_text(session: Any, snap: Any) -> str | None:
+    """The page text of a ``page_snapshots`` row: from the database, else from the file on this machine."""
+    from bankrec.db import staging as S
+
+    if snap is None:
+        return None
+    if snap.text_sha256:
+        row = session.get(S.SnapshotText, snap.text_sha256)
+        if row is not None:
+            return zlib.decompress(row.body).decode("utf-8")
+    p = Path(snap.text_path)
+    return p.read_text(encoding="utf-8", errors="ignore") if p.exists() else None

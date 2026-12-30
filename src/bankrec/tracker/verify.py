@@ -4,12 +4,12 @@ capture (whitespace-normalised). A missing excerpt means the page changed; the i
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from bankrec.db import staging as S
+from bankrec.ingest.snapshot import snapshot_text
 from bankrec.tracker import config
 
 
@@ -18,15 +18,13 @@ def _norm(s: str) -> str:
 
 
 def _latest_text(session: Session, source_id: str) -> str | None:
-    path = session.scalar(
-        select(S.PageSnapshot.text_path)
+    snap = session.scalar(
+        select(S.PageSnapshot)
         .where(S.PageSnapshot.source_id == source_id, S.PageSnapshot.outcome == "ok")
         .order_by(S.PageSnapshot.retrieved_at.desc())
         .limit(1)
     )
-    if not path or not Path(path).exists():
-        return None
-    return Path(path).read_text(encoding="utf-8", errors="ignore")
+    return snapshot_text(session, snap)
 
 
 def verify_excerpts(session: Session) -> list[str]:

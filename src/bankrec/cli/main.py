@@ -502,10 +502,36 @@ def db_check_target() -> None:
             "rows": {},
         }
         for t in ("prod.products", "prod.offers", "prod.tracked_cards", "prod.campaigns", "prod.campaign_versions",
-                  "prod.application_rules", "staging.manual_campaign_entries", "staging.page_snapshots"):  # fmt: skip
+                  "prod.application_rules", "staging.manual_campaign_entries", "staging.page_snapshots",
+                  "staging.snapshot_texts"):  # fmt: skip
             if c.execute(text("SELECT to_regclass(:t)"), {"t": t}).scalar():
                 out["rows"][t] = c.execute(text(f"SELECT count(*) FROM {t}")).scalar()  # fixed table names
     typer.echo(json.dumps(out, indent=1, default=str))
+
+
+@db_app.command("store-snapshot-texts")
+def db_store_snapshot_texts() -> None:
+    """Load the page text of earlier snapshots into the database (revision 0019) from the files on this machine.
+
+    Only snapshots without stored text whose file exists here; the files are not changed. Snapshots captured on
+    another machine (a GitHub runner) have no file here and stay without text.
+    """
+    from sqlalchemy import select
+
+    from bankrec.db import staging as S
+    from bankrec.ingest.snapshot import put_text
+
+    stored = missing = 0
+    with _session() as s:
+        for snap in s.scalars(select(S.PageSnapshot).where(S.PageSnapshot.text_sha256.is_(None))):
+            p = Path(snap.text_path)
+            if not p.exists():
+                missing += 1
+                continue
+            snap.text_sha256 = put_text(s, p.read_text(encoding="utf-8", errors="ignore"), _now())
+            stored += 1
+        s.commit()
+    typer.echo(f"stored text for {stored} snapshot(s); {missing} without a file on this machine")
 
 
 @db_app.command("relabel")

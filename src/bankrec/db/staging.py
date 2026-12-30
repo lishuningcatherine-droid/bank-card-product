@@ -13,6 +13,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -107,6 +108,18 @@ class PageSnapshot(StagingBase):
     classifier_signals: Mapped[list[str]] = mapped_column(J, default=list)
     capture_conditions: Mapped[dict[str, Any]] = mapped_column(J, default=dict)
     supporting_responses: Mapped[list[dict[str, Any]]] = mapped_column(J, default=list)
+    # the page text, stored once per distinct text in snapshot_texts (0019): a GitHub runner's disk is discarded
+    text_sha256: Mapped[str | None] = mapped_column(String(64))
+
+
+class SnapshotText(StagingBase):
+    """Extracted page text, zlib-compressed, keyed by the SHA-256 of the text (DESIGN §27.17)."""
+
+    __tablename__ = "snapshot_texts"
+    text_sha256: Mapped[str] = mapped_column(String(64), primary_key=True)
+    body: Mapped[bytes] = mapped_column(LargeBinary)
+    size: Mapped[int] = mapped_column(Integer)
+    stored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class PageCheck(StagingBase):
