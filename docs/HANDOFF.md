@@ -222,6 +222,12 @@ Prepared and rehearsed locally; nothing switched. In order — stop at the first
    migration 0019). Next: `bankrec db upgrade` locally and on the production branch, `bankrec db
    store-snapshot-texts` on both (from the Mac, where the local history's files are), merge to main, one watched
    production run; then approve the re-raised items (417, 418, 420, 421, 422, 424, 425 are unrecoverable as raised).
+   **Done 2026-12-30:** both databases at 0019; `store-snapshot-texts` stored 1918 texts on each (11 snapshots of the
+   local history have no file; production also lacks the 23 of run 52687307329). Merged to `main` at 74ac302 (CI
+   52712636814 green). Watched production run 52713865314 on `main` succeeded at migration 0019: sources unchanged 9,
+   published 14, retrieval_failed 3 (Bank of America timeouts); no new regressions, campaigns or versions; checks
+   seen 9, failed 8, not_seen 4. Its review items carry stored page text. Next: owner review on production, then
+   step 7 (scheduler).
 6. (Your choice) point the API at Neon (`DATABASE_URL`, read-only `API_DATABASE_URL` with role `bankrec_api`), redeploy.
 7. **Last:** `gh variable set BANKREC_SCHEDULER --body github` (daily 06:15 UTC). Stop: `gh variable delete
    BANKREC_SCHEDULER`. Rollback table in the runbook; the local volume is never touched.
