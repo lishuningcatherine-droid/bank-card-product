@@ -92,6 +92,8 @@ def put_text(session: Any, text: str, now: datetime) -> str:
 
 def snapshot_text(session: Any, snap: Any) -> str | None:
     """The page text of a ``page_snapshots`` row: from the database, else from the file on this machine."""
+    from sqlalchemy import select
+
     from bankrec.db import staging as S
 
     if snap is None:
@@ -101,4 +103,18 @@ def snapshot_text(session: Any, snap: Any) -> str | None:
         if row is not None:
             return zlib.decompress(row.body).decode("utf-8")
     p = Path(snap.text_path)
-    return p.read_text(encoding="utf-8", errors="ignore") if p.exists() else None
+    if p.exists():
+        return p.read_text(encoding="utf-8", errors="ignore")
+    # The same page captured again with the same content hash (the text without its volatile parts, so the same
+    # evidence): a snapshot whose text was lost on a runner is checked against that capture's stored text.
+    same = session.scalar(
+        select(S.SnapshotText)
+        .join(S.PageSnapshot, S.PageSnapshot.text_sha256 == S.SnapshotText.text_sha256)
+        .where(
+            S.PageSnapshot.source_id == snap.source_id,
+            S.PageSnapshot.content_sha256 == snap.content_sha256,
+        )
+        .order_by(S.PageSnapshot.retrieved_at.desc())
+        .limit(1)
+    )
+    return zlib.decompress(same.body).decode("utf-8") if same is not None else None

@@ -367,3 +367,21 @@ def test_approve_without_any_stored_text_says_why(session, settings, tmp_path) -
     item = session.scalar(select(S.ManualReviewItem).where(S.ManualReviewItem.reason_code == "major_change"))
     with pytest.raises(R.ReviewError, match="not stored"):
         R.approve(session, reg, item.id, reviewer="alice", note="checked", now=NOW)
+
+
+def test_text_lost_on_a_runner_is_read_from_a_later_capture_of_the_same_content(  # type: ignore[no-untyped-def]
+    session, settings, tmp_path
+) -> None:
+    """Production review 2026-12-30: items raised by a runner before 0019 kept their lost snapshot because the next run
+    found the page unchanged; the next run's capture of the same content has stored text."""
+    reg = registry()
+    run(session, settings, reg)
+    f = mutate(tmp_path, "savings_high_yield.html", "4.00% APY", "4.60% APY")
+    run(session, settings, reg, [source(reg, "high-yield", f)])
+    item = session.scalar(select(S.ManualReviewItem).where(S.ManualReviewItem.reason_code == "major_change"))
+    for s in session.scalars(select(S.PageSnapshot)):  # the item's capture: before 0019, on a discarded disk
+        s.text_sha256 = None
+        Path(s.text_path).unlink(missing_ok=True)
+    session.flush()
+    run(session, settings, reg, [source(reg, "high-yield", f)])  # the same content again, text stored
+    assert R.approve(session, reg, item.id, reviewer="alice", note="checked", now=NOW) == "published"

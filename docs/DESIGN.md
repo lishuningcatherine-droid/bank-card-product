@@ -1785,5 +1785,8 @@ evidence against the page text, and the text file no longer existed. Owner decis
   machine that captured them (the owner's Mac for the local history); runner snapshots before 0019 cannot be
   recovered, and approving their review items fails with a message saying so. A later run re-captures the page and
   raises a new item.
+- When a snapshot's text is lost, a later snapshot of the same source with the same content hash (the text without its
+  volatile parts, so the same evidence) and stored text is used. Production review 2026-12-30: items raised by a runner
+  before 0019 were never re-raised, because the next run found their pages unchanged.
 - Production is never migrated by a workflow: the owner runs `bankrec db upgrade` on the production
   branch; until then scheduled runs stop at `db check-revision` before writing anything.
