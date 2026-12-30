@@ -19,7 +19,7 @@ C = FIX / "capital_one"
 
 def test_venture_x_showcase_pairs() -> None:
     c = run_official("capital_one", "venture-x", "www-credit-cards-venture-x.html")
-    assert c.parser_version == "capital_one/1.3.0"
+    assert c.parser_version == "capital_one/1.4.0"
     assert c.name == "Venture X"
     assert c.value("annual_fee_cents") == 39500
     assert (c.value("purchase_apr_min_pct"), c.value("purchase_apr_max_pct")) == (
@@ -253,3 +253,32 @@ def test_quicksilver_secured_2026_12() -> None:
         c.value("secured_min_deposit_cents") == 20000
     )  # "A $200 minimum refundable deposit opens your account."
     assert [(r.value.category, str(r.value.rate)) for r in c.reward_rates if r.value] == [("other", "1.5")]
+
+
+@pytest.mark.parametrize(
+    ("slug", "fixture", "rate"),
+    [
+        ("quicksilver-student", "quicksilver-student-2026-12-28.html", "5"),
+        ("savor-student", "savor-student-2026-12-28.html", "8"),
+    ],
+)
+def test_capital_one_entertainment_is_a_portal_rate(slug: str, fixture: str, rate: str) -> None:
+    """ "Earn 5% cash back with Capital One Travel and 5% cash back with Capital One Entertainment": the second rate
+    is for purchases through the Capital One Entertainment platform, not all entertainment (owner review item 419;
+    the Savor Student 8% was dropped next to its 3% entertainment rate)."""
+    c = run_official("capital_one", slug, fixture)
+    ent = [
+        r.value
+        for r in c.reward_rates
+        if r.value and r.value.category == "entertainment" and r.value.portal_only
+    ]
+    assert [str(r.rate) for r in ent] == [rate]
+    assert any(k.kind == "portal_only" and "Capital One Entertainment" in k.text for k in ent[0].conditions)
+    assert not [
+        r.value
+        for r in c.reward_rates
+        if r.value
+        and r.value.category == "entertainment"
+        and not r.value.portal_only
+        and str(r.value.rate) == rate
+    ]

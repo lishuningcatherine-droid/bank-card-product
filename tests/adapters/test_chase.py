@@ -19,7 +19,7 @@ def test_sapphire_preferred() -> None:
     c = run_official(
         "chase", "chase-sapphire-preferred", "creditcards-rewards-credit-cards-sapphire-preferred.html"
     )
-    assert c.parser_version == "chase/1.2.0"
+    assert c.parser_version == "chase/1.3.0"
     assert c.name == "Chase Sapphire Preferred® Credit Card"
     # The site header's "No Annual Fee (15)" filter label must not be read as this card's fee.
     assert c.value("annual_fee_cents") == 9500
@@ -281,3 +281,28 @@ def test_sapphire_2026_12_apr_after_the_bar_in_the_fee_line(
     assert c.value("purchase_apr_max_pct") == Decimal(hi)
     assert c.value("purchase_apr_variable") is True
     assert "variable APR" in (c.fields["purchase_apr_min_pct"].span_text or "")
+
+
+@pytest.mark.parametrize(
+    "fixture",
+    ["chase-sapphire-reserve-2026-12-29.rendered.html", "chase-sapphire-reserve-2026-12-29-b.rendered.html"],
+)
+def test_sapphire_reserve_lyft_rate_has_its_end_date(fixture: str) -> None:
+    """The tile line "Get up to $10 in monthly in-app credits ... through 9/30/2027.* Plus, earn 5x total points on
+    Lyft rides through 9/30/2027.*" holds the rate after a date; the footnote heading "5X Points Offer on Lyft
+    Purchases:" alone is not a rate (owner review item 423 had it without an end date)."""
+    c = run_official("chase", "chase-sapphire-reserve", fixture)
+    lyft = [r.value for r in c.reward_rates if r.value and "Lyft" in r.value.text]
+    assert [(r.category, str(r.rate), r.rate_unit, str(r.ends_on)) for r in lyft] == [
+        ("merchant", "5", "x", "2027-09-30")
+    ]
+    assert not any((r.value.text or "").rstrip().endswith("You’ll earn") for r in c.reward_rates if r.value)
+    assert c.value("earn_rates_complete") is True
+
+
+def test_freedom_unlimited_lyft_footnote_heading_and_body_on_two_lines() -> None:
+    c = run_official(
+        "chase", "chase-freedom-unlimited", "creditcards-cash-back-credit-cards-freedom-unlimited.html"
+    )
+    lyft = [r.value for r in c.reward_rates if r.value and r.value.category == "merchant"]
+    assert [(str(r.rate), r.rate_unit, str(r.ends_on)) for r in lyft] == [("2", "pct", "2027-09-30")]

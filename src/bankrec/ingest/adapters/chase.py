@@ -61,7 +61,8 @@ _NOT_EARN = re.compile(
     # "14X total points at Marriott hotels" / "9x total miles on eligible United flights" stack loyalty-program earn on
     # top of the card's own rate; a named-merchant promotion ("5% total cash back on Lyft rides", "10x total points on
     # eligible Peloton equipment") is the card's own rate.
-    r"\btotal\b(?!\s+(?:of\s+\S+\s+)?(?:cash\s+back|points|miles)\s+on\s+(?:eligible\s+|qualifying\s+)?(?:lyft|peloton)\b)|"
+    r"\btotal\b(?!\s+(?:of\s+\S+\s+)?(?:cash\s+back|points|miles)\s+on\s+(?:eligible\s+|qualifying\s+)?(?:lyft|peloton)\b"
+    r"|\s+on\s+(?:eligible\s+|qualifying\s+)?(?:lyft|peloton)\b)|"  # "2% cash back total on qualifying Lyft products"
     # APR statements and airline-program earn ("6x miles on the fare ... as a MileagePlus member") are not card earn
     r"\bAPR\b|\bas an? [\w ]{0,40}member\b|\bon top of the\b|"
     # Points Boost: "up to 1.5x or 2x depending on your card and the offer" is a redemption value, not earn
@@ -79,13 +80,20 @@ _UNPARSED_CAP = re.compile(r"\bcombined\b|\bmax(?:imum)?\b|\bon\s+the\s+first\s+
 _MULTI_RATE = re.compile(r",\s*(?:and\s+)?(?=\d{1,2}(?:\.\d{1,2})?\s*(?:%|x\b))", re.IGNORECASE)
 
 
+# Heading of a named-merchant footnote, "5X Points Offer on Lyft Purchases:" / "2% Cash Back Offer on Lyft Purchases:";
+# its body ("You'll earn 5X points on qualifying Lyft products ... through 09/30/2027.") states the rate and end date.
+_FOOTNOTE_HEAD = re.compile(
+    r"^\d{1,2}(?:\.\d{1,2})?\s*(?:x|%)\s+(?:points?|cash\s+back)\s+offer\s+on\s+[^:]{1,40}\s+purchases:", re.I
+)
+
+
 def _plain(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", re.sub(r"[®™℠]", "", s.lower())).strip()
 
 
 class Adapter(DeclarativeAdapter):
     bank_id = "chase"
-    parser_version = "chase/1.2.0"
+    parser_version = "chase/1.3.0"
 
     # ------------------------------------------------------------------ name
     def product_name(self, page: ClassifiedPage) -> str | None:
@@ -305,7 +313,11 @@ class Adapter(DeclarativeAdapter):
             for line in body.text.split("\n"):
                 if X.is_program_paragraph(line):
                     continue  # the rewards-program terms are read clause by clause (DESIGN §24.17 B)
-                if out and line[:1].islower() and not out[-1].endswith((".", "*", "†")):
+                if out and _FOOTNOTE_HEAD.match(out[-1]) and out[-1].rstrip().endswith(":"):
+                    out[-1] = (
+                        f"{out[-1]} {line}"  # the heading and its body on separate lines (Freedom Unlimited)
+                    )
+                elif out and line[:1].islower() and not out[-1].endswith((".", "*", "†")):
                     out[-1] = f"{out[-1]} {line}"
                 else:
                     out.append(line)
@@ -319,7 +331,8 @@ class Adapter(DeclarativeAdapter):
                     # this card's own rate is in its own tile ("Earn 5x total points on eligible Peloton ...")
                     continue
                 # one sentence, then one rate clause at a time ("Earn 3 Avios ... In addition earn 2 Avios ...")
-                sentences = re.split(r"(?<=[a-z*®])\.[*†‡¤]*\s+(?=[A-Z])", line.strip())
+                # also after a date: "... rides through 9/30/2027.* Plus, earn 5x total points on Lyft rides ..."
+                sentences = re.split(r"(?:(?<=[a-z*®])|(?<=\d{4}))\.[*†‡¤]*\s+(?=[A-Z])", line.strip())
                 # "... at grocery stores. Through December 31, 2026, these purchases will earn 3X points per $1
                 # spent.": the second sentence refers back to the first one's categories, so they stay together.
                 # "Save 10% on select purchases at DisneyStore.com": a discount; once split into rate clauses the
@@ -338,6 +351,10 @@ class Adapter(DeclarativeAdapter):
                 ]
                 for part in parts:
                     part = part.strip()
+                    if _FOOTNOTE_HEAD.match(part) and not re.search(
+                        r":\s*\S+.*\d.*(?:%|x\b)", part[part.index(":") :], re.I
+                    ):
+                        continue  # the heading alone ("5X Points Offer on Lyft Purchases: You'll earn"); the body follows
                     if _RATE_LEAD.search(part) and not _NOT_EARN.search(part) and part not in stmts:
                         stmts.append(part)
             return stmts

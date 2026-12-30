@@ -24,6 +24,15 @@ Both Sapphire templates state the APR only after a bar in the fee line, "$795 an
 user†* | 19.74%–28.24% variable APR.†", with no separate APR block. When no APR block is found, the APR is read from the
 text after the bar in the fee line (`_blocks`). Tests: `test_sapphire_2026_12_apr_after_the_bar_in_the_fee_line`.
 
+## 2026-12-30: Lyft rates and their end dates (parser 1.3.0)
+
+- The Sapphire Reserve tile line "Get up to $10 in monthly in-app credits ... through 9/30/2027.* Plus, earn 5x total
+  points on Lyft rides through 9/30/2027.*" is split into sentences after a date too, so the 5x Lyft rate is read with
+  its end date in both templates.
+- A named-merchant footnote heading ("5X Points Offer on Lyft Purchases:", "2% Cash Back Offer on Lyft Purchases:")
+  is not a rate by itself; its body ("You'll earn ... through 09/30/2027.") is, joined to the heading when it is on
+  the next line (Freedom Unlimited), and "cash back total on qualifying Lyft" is the card's own rate.
+
 ## Known limitations
 
 - **Pricing & Terms pages are robots-disallowed.** `sites.chase.com/robots.txt` is `User-agent: * / Disallow: /`.

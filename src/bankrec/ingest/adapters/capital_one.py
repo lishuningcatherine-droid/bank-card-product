@@ -78,7 +78,7 @@ def _plain(s: str) -> str:
 
 class Adapter(DeclarativeAdapter):
     bank_id = "capital_one"
-    parser_version = "capital_one/1.3.0"
+    parser_version = "capital_one/1.4.0"
 
     # ------------------------------------------------------------------ helpers
     def _pairs(self, page: ClassifiedPage) -> list[tuple[str, str]]:

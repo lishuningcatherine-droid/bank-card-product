@@ -43,6 +43,7 @@ _PORTAL = re.compile(
     r"(?:chase travel|capital one travel|amex ?travel|american express travel|ultimate rewards|cititravel\.com|"
     r"(?:[A-Z][\w.]+\s+){0,3}(?:travel\s+)?(?:portal|center|centre))|\btravel portal\b|"
     r"\b(?:on|through|via|with)\s+(?:all\s+purchases\s+through\s+)?(?:chase travel|capital one (?:business )?travel|"
+    r"capital one entertainment|"
     r"amex ?travel|american express travel|citi travel®?(?: portal)?)(?!\w)|\bin the travel center\b|"
     # Amex's own portal names wherever they appear ("... or Amex Travel App™"): never the category "travel"
     r"\bamex\s?travel(?:\.com)?(?:\s+app)?\b|"

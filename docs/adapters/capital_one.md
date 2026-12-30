@@ -57,3 +57,10 @@ followed by a `p` as fact pairs, and the deposit pair accepts that label (parser
 - The pages now name "Venture X Rewards" and "Quicksilver Secured Rewards". Owner decision 2026-12-28: same cards,
   history kept. The sources set `product_key_name` ("Venture X", "Quicksilver Secured"), so the records keep their
   canonical keys; the published name follows the page (a name change, reviewed like any other change).
+
+## 2026-12-30: Capital One Entertainment is a portal (parser 1.4.0)
+
+"Earn 5% cash back with Capital One Travel and 8% cash back with Capital One Entertainment": the entertainment rate
+is for purchases through the Capital One Entertainment platform (`portal_only`, `src/bankrec/parsers/rewards.py`
+`_PORTAL`), not all entertainment. Before, Quicksilver Student read a flat 5% entertainment rate (owner review item
+419) and Savor Student dropped its 8% next to the 3% entertainment rate.

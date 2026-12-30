@@ -210,8 +210,12 @@ Prepared and rehearsed locally; nothing switched. In order — stop at the first
    rates, expected). Checks: seen 10, failed 7, not_seen 4. Sapphire Preferred re-confirmed (APR fix and the wording
    rule). New campaign: Amex Blue Cash Preferred statement-credit welcome offer (the earlier one is pending
    verification). Waiting for owner review on production: Capital One Venture, Savor, Savor Student, Quicksilver
-   Student; Chase Ink Business Preferred, Sapphire Reserve. Steps 6–7 not done; the scheduler runs `main`, which does
-   not yet carry this branch's fixes.
+   Student; Chase Ink Business Preferred, Sapphire Reserve. Steps 6–7 not done; the scheduler runs `main` (merged 2026-12-30 at 80b46bc;
+   later fixes reach it only when merged).
+   **Review of the production items 415–425 (2026-12-30):** the compact view (`scripts/review_brief.py`) showed two
+   parser faults, fixed before the owner decides: Capital One 1.4.0 reads "with Capital One Entertainment" as a portal
+   rate (item 419 had a flat 5% entertainment rate); Chase 1.3.0 reads the Sapphire Reserve 5x Lyft rate with its end
+   date 2027-09-30 (item 423 had a footnote heading without a date) and dates the Freedom Unlimited 2% Lyft rate.
 6. (Your choice) point the API at Neon (`DATABASE_URL`, read-only `API_DATABASE_URL` with role `bankrec_api`), redeploy.
 7. **Last:** `gh variable set BANKREC_SCHEDULER --body github` (daily 06:15 UTC). Stop: `gh variable delete
    BANKREC_SCHEDULER`. Rollback table in the runbook; the local volume is never touched.
