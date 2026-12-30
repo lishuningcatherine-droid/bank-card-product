@@ -679,6 +679,7 @@ minor:                                   # auto-publish if the new candidate is 
   savings.apy_tiers:        {max_abs_change_pp: 0.50, same_tier_boundaries: true}
   card.variable_apr_bounds: {uniform_shift_max_pp: 0.50}   # every variable APR bound moved by the same delta (prime-rate move)
   "*.terms_url":            {}                             # official URL change on the same domain
+  card.reward_rates_wording_only: {}                       # same terms, only the quoted page text changed (owner, 2026-12-30)
 major:                                   # always to review; old value stays live with "recheck pending"
   - "offer.reward_amount"
   - "offer.requirement_*"
@@ -687,7 +688,7 @@ major:                                   # always to review; old value stays liv
   - "offer.disappeared"                  # a published offer is no longer found on its source page
   - "offer.appeared"                     # new offer on an existing product (conservative default — see §21.10 Q2)
   - "*.fee*"                             # annual, monthly, foreign-tx, BT, cash-advance fees; fee waivers
-  - "card.reward_rates"                  # any rate, cap, cap period, category, activation, or portal flag
+  - "card.reward_rates"                  # any rate, cap, cap period, category, activation, portal flag or condition
   - "card.base_rate"
   - "*.apr*"                             # any APR change that is not the uniform shift above
 default: major                           # any field not listed is major

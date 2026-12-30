@@ -108,8 +108,32 @@ def diff_product(old: dict[str, Any], new: dict[str, Any]) -> list[Change]:
             changes.append(Change(k, of.get(k), nf.get(k), cls, rule))
     for k in ("reward_rates", "benefits"):
         if _canon(old.get(k)) != _canon(new.get(k)):
-            changes.append(Change(k, old.get(k), new.get(k), "major", f"{k}_changed"))
+            if (
+                k == "reward_rates"
+                and policy().get("reward_rates_wording_only") == "minor"
+                and _canon(_terms(old.get(k))) == _canon(_terms(new.get(k)))
+            ):
+                # Same rates, caps, categories, flags and condition kinds; only the quoted page text moved.
+                changes.append(Change(k, old.get(k), new.get(k), "minor", "reward_rates_wording_only"))
+            else:
+                changes.append(Change(k, old.get(k), new.get(k), "major", f"{k}_changed"))
     return changes
+
+
+def _terms(items: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    """Reward rates without their quoted page text (the rate's ``text`` and each condition's ``text``)."""
+    out = []
+    for i in items or []:
+        r = {k: v for k, v in i.items() if k != "text"}
+        if r.get("conditions"):
+            r["conditions"] = sorted(
+                (
+                    repr(sorted((k, v) for k, v in c.items() if k != "text" and v not in (None, [])))
+                    for c in r["conditions"]
+                ),
+            )
+        out.append(r)
+    return out
 
 
 def _canon(items: list[dict[str, Any]] | None) -> list[str]:

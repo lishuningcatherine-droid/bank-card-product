@@ -221,3 +221,37 @@ def test_filling_a_missing_field_is_minor_but_removing_one_is_major() -> None:
     )
     [ch] = diff_product(new, old)
     assert (ch.change_class, ch.rule) == ("major", "value_added_or_removed")
+
+
+def test_reward_rate_wording_only_edit_is_minor() -> None:
+    """Owner decision 2026-12-30: same terms, new quoted text (review item 411: "drugstores and" -> "drugstores* and")."""
+    cond = {"kind": "us_only", "text": "U.S. supermarkets", "detail": None}
+    old = {
+        "category": "groceries",
+        "rate": "6",
+        "cap_cents": 600000,
+        "text": "6% On Groceries",
+        "conditions": [cond],
+    }
+    new = dict(
+        old, text="6% CASH BACK at U.S. supermarkets", conditions=[dict(cond, text="at U.S. supermarkets")]
+    )
+    [ch] = diff_product(
+        {"fields": {}, "reward_rates": [old], "benefits": []},
+        {"fields": {}, "reward_rates": [new], "benefits": []},
+    )
+    assert (ch.change_class, ch.rule) == ("minor", "reward_rates_wording_only")
+    # A changed term is still major even when the text changed too.
+    for term in ({"cap_cents": 500000}, {"rate": "5"}, {"conditions": [dict(cond, kind="portal_only")]}):
+        [ch] = diff_product(
+            {"fields": {}, "reward_rates": [old], "benefits": []},
+            {"fields": {}, "reward_rates": [dict(new, **term)], "benefits": []},
+        )
+        assert (ch.change_class, ch.rule) == ("major", "reward_rates_changed")
+    # An added rate (e.g. a new merchant offer) is major.
+    extra = {"category": "merchant", "rate": "5", "text": "5X on Lyft"}
+    [ch] = diff_product(
+        {"fields": {}, "reward_rates": [old], "benefits": []},
+        {"fields": {}, "reward_rates": [new, extra], "benefits": []},
+    )
+    assert ch.change_class == "major"

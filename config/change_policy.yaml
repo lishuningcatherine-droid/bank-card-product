@@ -13,3 +13,7 @@ new_offer_on_existing_product: review
 # (owner request 2026-10-14: fill gaps from terms pages). Logged as a change event and a version row like any change.
 # A value that disappears (value → null) is still major (review). Set to "major" to review fills too.
 previously_missing_filled: minor
+# Reward rates whose terms are unchanged (rate, unit, category, cap, cap period, post-cap rate, flags, end date,
+# condition kinds and details) but whose quoted page text changed publish without review (owner decision
+# 2026-12-30, review items 410-412). Set to "major" to review wording edits too.
+reward_rates_wording_only: minor

@@ -189,7 +189,9 @@ Prepared and rehearsed locally; nothing switched. In order — stop at the first
    **Owner review of major changes (local DB, items 410–413):** Chase 1.2.0 reads the APR from the Sapphire hero
    line "$95 annual fee† | 19.49%–27.74% variable APR.†" (both templates); without it 412/413 proposed removing the
    published APR. Reward-rate diffs compare the quoted `text` too, so wording-only edits (411, and the rates in 410)
-   are raised as major changes; open question for the owner whether wording-only edits may publish as minor.
+   were raised as major changes. Owner decisions: approve 411, reject 410/412/413 (old values stay). Owner decision
+   2026-12-30: wording-only reward-rate edits publish as minor (`reward_rates_wording_only` in
+   `config/change_policy.yaml`); any changed term, added or removed rate is still major.
 2. Create a test branch (e.g. `migration-test`); copy its **direct** connection string (pooling off, no `-pooler`,
    `sslmode=require`).
 3. In your own terminal: `deploy/neon/backup-local.sh`; `read -rs TARGET_DATABASE_URL && export TARGET_DATABASE_URL`;
