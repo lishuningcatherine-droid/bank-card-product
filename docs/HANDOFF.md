@@ -233,6 +233,9 @@ Prepared and rehearsed locally; nothing switched. In order — stop at the first
    (script-filled rates) and 432 Venture (portal 5X travel rate unverified). Open: duplicate proposals 426–430, 436;
    Venture X needs another way to read its rates. Owner idea: a more "live" site — proposed more frequent offer
    runs, fewer reviews for evidenced additions, and a visible "checked N hours ago"; not decided.
+   **Step 7 done 2026-12-30:** `BANKREC_SCHEDULER=github` set by the owner; the daily run (06:15 UTC) runs `main`
+   (974ad70) against the production branch. Neon production is now the current data; the site still reads the local
+   database (step 6 not done), whose data no longer updates.
 6. (Your choice) point the API at Neon (`DATABASE_URL`, read-only `API_DATABASE_URL` with role `bankrec_api`), redeploy.
 7. **Last:** `gh variable set BANKREC_SCHEDULER --body github` (daily 06:15 UTC). Stop: `gh variable delete
    BANKREC_SCHEDULER`. Rollback table in the runbook; the local volume is never touched.
