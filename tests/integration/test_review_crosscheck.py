@@ -337,7 +337,9 @@ def test_approve_reads_page_text_from_the_database_when_the_file_is_gone(  # typ
     f = mutate(tmp_path, "savings_high_yield.html", "4.00% APY", "4.60% APY")
     run(session, settings, reg, [source(reg, "high-yield", f)])
     texts = session.scalar(select(func.count()).select_from(S.SnapshotText))
-    run(session, settings, reg, [source(reg, "high-yield", f)])  # the same page again: a new snapshot, the same text
+    run(
+        session, settings, reg, [source(reg, "high-yield", f)]
+    )  # the same page again: a new snapshot, the same text
     snaps = list(session.scalars(select(S.PageSnapshot)))
     assert snaps and all(s.text_sha256 for s in snaps)
     assert session.scalar(select(func.count()).select_from(S.SnapshotText)) == texts
@@ -356,7 +358,9 @@ def test_approve_without_any_stored_text_says_why(session, settings, tmp_path) -
     run(session, settings, reg)
     f = mutate(tmp_path, "savings_high_yield.html", "4.00% APY", "4.60% APY")
     run(session, settings, reg, [source(reg, "high-yield", f)])
-    for s in session.scalars(select(S.PageSnapshot)):  # a snapshot from before 0019, captured on another machine
+    for s in session.scalars(
+        select(S.PageSnapshot)
+    ):  # a snapshot from before 0019, captured on another machine
         s.text_sha256 = None
         Path(s.text_path).unlink(missing_ok=True)
     session.flush()
