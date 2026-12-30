@@ -202,6 +202,16 @@ Prepared and rehearsed locally; nothing switched. In order — stop at the first
    database=test`, `gh run watch`; then `ALLOW_GROWTH=1 deploy/neon/verify-target.sh`.
 5. Production branch: repeat step 3 with a fresh backup on the Neon project's default (production) branch, `gh secret set DATABASE_URL`, one
    watched run with `-f database=production`.
+   **Done 2026-12-30:** backup `bankrec-20261230T051858Z` (after the owner's review of items 410–413) restored to the
+   production branch and verified (counts match, revision 0018, repeated sync 0 changes); secret `DATABASE_URL` set.
+   Watched run 52687307329 (branch `claude/blissful-feynman-qua5w1`, production) succeeded: sources published 23,
+   retrieval_failed 3 (Bank of America timeouts); regressions resolved for Amex Blue Cash Preferred, Capital One
+   Venture and Savor, Chase Sapphire Preferred and Reserve; Venture X `base_rate` regression open (script-filled
+   rates, expected). Checks: seen 10, failed 7, not_seen 4. Sapphire Preferred re-confirmed (APR fix and the wording
+   rule). New campaign: Amex Blue Cash Preferred statement-credit welcome offer (the earlier one is pending
+   verification). Waiting for owner review on production: Capital One Venture, Savor, Savor Student, Quicksilver
+   Student; Chase Ink Business Preferred, Sapphire Reserve. Steps 6–7 not done; the scheduler runs `main`, which does
+   not yet carry this branch's fixes.
 6. (Your choice) point the API at Neon (`DATABASE_URL`, read-only `API_DATABASE_URL` with role `bankrec_api`), redeploy.
 7. **Last:** `gh variable set BANKREC_SCHEDULER --body github` (daily 06:15 UTC). Stop: `gh variable delete
    BANKREC_SCHEDULER`. Rollback table in the runbook; the local volume is never touched.
