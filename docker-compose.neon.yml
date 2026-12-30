@@ -1,0 +1,10 @@
+# The site reads the Neon production branch (DESIGN §27.18). Use together with docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.neon.yml up -d --build api web
+# NEON_API_DATABASE_URL (the read-only API role, written to .env by `bankrec db create-api-role`) is the only
+# database credential the API container gets here: it can read prod and record ranking events, nothing else.
+# The local db, migrate and worker services are unchanged and never touch Neon.
+services:
+  api:
+    environment:
+      DATABASE_URL: ${NEON_API_DATABASE_URL:?run bankrec db create-api-role first}
+      API_DATABASE_URL: ${NEON_API_DATABASE_URL:?run bankrec db create-api-role first}

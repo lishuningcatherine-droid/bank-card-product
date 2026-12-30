@@ -236,6 +236,8 @@ Prepared and rehearsed locally; nothing switched. In order — stop at the first
    **Step 7 done 2026-12-30:** `BANKREC_SCHEDULER=github` set by the owner; the daily run (06:15 UTC) runs `main`
    (974ad70) against the production branch. Neon production is now the current data; the site still reads the local
    database (step 6 not done), whose data no longer updates.
+   **Step 6 prepared 2026-12-30** (owner chose to point the site at Neon): `bankrec db create-api-role`,
+   `bankrec db check-api-role`, `docker-compose.neon.yml` (DESIGN §27.18; runbook step 6 in `docs/NEON_MIGRATION.md`).
 6. (Your choice) point the API at Neon (`DATABASE_URL`, read-only `API_DATABASE_URL` with role `bankrec_api`), redeploy.
 7. **Last:** `gh variable set BANKREC_SCHEDULER --body github` (daily 06:15 UTC). Stop: `gh variable delete
    BANKREC_SCHEDULER`. Rollback table in the runbook; the local volume is never touched.

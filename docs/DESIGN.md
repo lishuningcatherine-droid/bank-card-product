@@ -1790,3 +1790,19 @@ evidence against the page text, and the text file no longer existed. Owner decis
   before 0019 were never re-raised, because the next run found their pages unchanged.
 - Production is never migrated by a workflow: the owner runs `bankrec db upgrade` on the production
   branch; until then scheduled runs stop at `db check-revision` before writing anything.
+
+### 27.18 The site reads Neon through the read-only API role (owner 2026-12-30)
+With the daily schedule writing to the Neon production branch, the local database no longer updates, so the site's API
+reads Neon.
+
+- `bankrec db create-api-role` (run by the owner with `DATABASE_URL` = the production branch) creates `bankrec_api` with
+  SQL — an ordinary role; a role made in the Neon console is a member of `neon_superuser` — with a random password, the
+  grants of migrations 0001/0015 (SELECT on `prod`, INSERT/DELETE on `analytics.ranking_events`, nothing on `staging`),
+  and writes its connection string to the gitignored `.env` as `NEON_API_DATABASE_URL` (mode 600). Run again, it sets a
+  new password (the old string stops working). Nothing secret is printed.
+- `bankrec db check-api-role` connects as the role and proves: reads `prod.products`, cannot read `staging`, cannot
+  write `prod`, has no admin rights (superuser, CREATEROLE or `neon_superuser`). Exit 1 otherwise.
+- `docker-compose.neon.yml` (with `docker-compose.yml`) gives the API container that role's string as its only
+  database credential. The local `db`, `migrate` and worker services are unchanged and never touch Neon. Pages are
+  cached by time (`REVALIDATE_SECONDS`); scheduled runs on GitHub do not call the local site's revalidation endpoint.
+- Rollback: start the stack without the override file; the API reads the local database again.

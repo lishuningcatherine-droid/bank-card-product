@@ -47,7 +47,11 @@ Do them in order; stop at the first failure (rollback below).
 5. **Production branch:** repeat step 3 with the **default** branch's direct string (from a fresh backup), then
    `gh secret set DATABASE_URL` with that string, and run `gh workflow run scheduled-ingest.yml --ref main -f database=production`
    once while watching it.
-6. **Point the site at Neon** (only when you decide): set `DATABASE_URL` (and `API_DATABASE_URL`, step 7) in the
+6. **Point the site at Neon — local stack (2026-12-30, DESIGN §27.18):** with `DATABASE_URL` set to the production
+   branch, `uv run bankrec db create-api-role` (writes `NEON_API_DATABASE_URL` to `.env`), `unset DATABASE_URL`,
+   `uv run bankrec db check-api-role` (must print "API role verified"), then
+   `docker compose -f docker-compose.yml -f docker-compose.neon.yml up -d --build api web`. Other hosting:
+6a. **Point the site at Neon** (only when you decide): set `DATABASE_URL` (and `API_DATABASE_URL`, step 7) in the
    environment the API runs in, then redeploy. Until then the site keeps reading the local database.
 7. **Read-only API role (recommended):** in the Neon console create role `bankrec_api`, then as the owner run
    `deploy/db/roles.sql` with `psql -v api_password=… -f deploy/db/roles.sql` (password from your password manager);

@@ -534,6 +534,49 @@ def db_store_snapshot_texts() -> None:
     typer.echo(f"stored text for {stored} snapshot(s); {missing} without a file on this machine")
 
 
+@db_app.command("create-api-role")
+def db_create_api_role(
+    env_file: Annotated[
+        Path, typer.Option(help="dotenv file that receives the role's connection string")
+    ] = Path(".env"),
+) -> None:
+    """Create (or reset the password of) the read-only API role on the DATABASE_URL database.
+
+    The password is random and is written only to ``env_file`` as NEON_API_DATABASE_URL (owner-only permissions);
+    nothing secret is printed. Run it in your own terminal with DATABASE_URL set to the Neon production branch.
+    """
+    from bankrec.db import api_role
+
+    url = get_settings().database_url
+    if "localhost" in url or "@db:" in url or "127.0.0.1" in url:
+        typer.echo(
+            "error: DATABASE_URL is the local database; set it to the Neon production branch", err=True
+        )
+        raise typer.Exit(2)
+    api_url = api_role.create_or_reset(url)
+    api_role.write_env(env_file, api_url)
+    typer.echo(f"role {api_role.ROLE} ready; {api_role.ENV_KEY} written to {env_file} (not shown)")
+
+
+@db_app.command("check-api-role")
+def db_check_api_role(
+    env_file: Annotated[Path, typer.Option(help="dotenv file holding NEON_API_DATABASE_URL")] = Path(".env"),
+) -> None:
+    """Connect as the API role (NEON_API_DATABASE_URL) and prove it can read prod and nothing more. Exit 1 if not."""
+    from bankrec.db import api_role
+
+    url = os.environ.get(api_role.ENV_KEY) or api_role.read_env(env_file)
+    if not url:
+        typer.echo(f"error: {api_role.ENV_KEY} is not set (run `bankrec db create-api-role` first)", err=True)
+        raise typer.Exit(2)
+    res = api_role.check(url)
+    for k, v in res.items():
+        typer.echo(f"{'ok  ' if v else 'FAIL'} {k}")
+    if not all(res.values()):
+        raise typer.Exit(1)
+    typer.echo("API role verified")
+
+
 @db_app.command("relabel")
 def db_relabel() -> None:
     """Recompute each published product's key-field gaps under the current config/validation.yaml.
